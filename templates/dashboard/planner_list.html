@@ -112,18 +112,16 @@
                                     {% endif %}
                                 </td>
                                 <td class="small">{{ item.niche|default:"--" }}</td>
-                                <td>
-                                    <span class="badge rounded-pill
-                                        {% if item.status == 'IDEA' %}bg-secondary
-                                        {% elif item.status == 'PLANNING' %}bg-primary
-                                        {% elif item.status == 'RECORDING' %}bg-warning text-dark
-                                        {% elif item.status == 'EDITING' %}bg-info text-dark
-                                        {% elif item.status == 'READY' %}bg-dark
-                                        {% elif item.status == 'SCHEDULED' %}bg-danger
-                                        {% elif item.status == 'PUBLISHED' %}bg-success
-                                        {% endif %}">
-                                        {{ item.get_status_display }}
-                                    </span>
+                                <td class="small">
+                                    <form method="post" action="{% url 'planner_status_update' item.pk %}" class="d-inline-flex align-items-center gap-1">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                        <select name="status" class="form-select form-select-sm" style="width: auto;" aria-label="Stage for {{ item.title }}" onchange="this.form.submit()">
+                                            {% for value, label in status_choices %}
+                                                <option value="{{ value }}" {% if item.status == value %}selected{% endif %}>{{ label }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </form>
                                 </td>
                                 <td class="small">
                                     {% if item.target_date %}
@@ -134,9 +132,17 @@
                                 </td>
                                 <td class="small text-muted">{{ item.updated_at|date:"M d, Y" }}</td>
                                 <td class="text-end pe-4">
-                                    <a href="{% url 'planner_detail' item.pk %}" class="btn btn-outline-dark btn-sm">
-                                        <i class="bi bi-eye me-1"></i>View
-                                    </a>
+                                    <div class="btn-group btn-group-sm" role="group">
+                                        <a href="{% url 'planner_detail' item.pk %}" class="btn btn-outline-dark" title="View">
+                                            <i class="bi bi-eye"></i>
+                                        </a>
+                                        <a href="{% url 'planner_edit' item.pk %}" class="btn btn-outline-primary" title="Edit">
+                                            <i class="bi bi-pencil"></i>
+                                        </a>
+                                        <a href="{% url 'planner_delete' item.pk %}" class="btn btn-outline-danger" title="Delete">
+                                            <i class="bi bi-trash"></i>
+                                        </a>
+                                    </div>
                                 </td>
                             </tr>
                         {% endfor %}
