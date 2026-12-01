@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+
+{% block title %}{{ item.title }} - PulzTube{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <a href="{% url 'planner_list' %}" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-arrow-left me-1"></i>Back to Content Planner
+            </a>
+        </div>
+
+        <!-- Video Plan Card -->
+        <div class="card shadow-sm border-0 rounded-3 mb-4">
+            <div class="card-body p-4">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                    <div>
+                        <span class="badge rounded-pill mb-2
+                            {% if item.status == 'IDEA' %}bg-secondary
+                            {% elif item.status == 'PLANNING' %}bg-primary
+                            {% elif item.status == 'RECORDING' %}bg-warning text-dark
+                            {% elif item.status == 'EDITING' %}bg-info text-dark
+                            {% elif item.status == 'READY' %}bg-dark
+                            {% elif item.status == 'SCHEDULED' %}bg-danger
+                            {% elif item.status == 'PUBLISHED' %}bg-success
+                            {% endif %}">
+                            {{ item.get_status_display }}
+                        </span>
+                        <h3 class="fw-bold mb-1">{{ item.title }}</h3>
+                        <div class="text-muted small">
+                            Niche: <strong>{{ item.niche|default:"Not specified" }}</strong>
+                            &bull; Target Date:
+                            <strong>{% if item.target_date %}{{ item.target_date|date:"M d, Y" }}{% else %}Not scheduled{% endif %}</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-3 bg-light rounded-3 mb-3">
+                    <div class="text-secondary small fw-semibold mb-1">Concept & Production Notes</div>
+                    <div class="text-dark">{{ item.description|linebreaksbr|default:"No description or production notes added yet." }}</div>
+                </div>
+
+                <div class="text-muted small">
+                    Created {{ item.created_at|date:"M d, Y g:i A" }} &bull; Last updated {{ item.updated_at|date:"M d, Y g:i A" }}
+                </div>
+            </div>
+        </div>
+
+        <!-- Stage History Timeline -->
+        <div class="card shadow-sm border-0 rounded-3">
+            <div class="card-header bg-white py-3 border-0">
+                <h5 class="fw-bold mb-0"><i class="bi bi-clock-history text-danger me-2"></i>Production Stage History</h5>
+            </div>
+            <div class="card-body p-4 pt-0">
+                {% if status_logs %}
+                    <ul class="list-group list-group-flush">
+                        {% for log in status_logs %}
+                            <li class="list-group-item px-0 d-flex justify-content-between align-items-start">
+                                <div>
+                                    <div class="fw-semibold small">
+                                        {% if log.from_status %}
+                                            {{ log.get_from_status_display }} &rarr; {{ log.get_to_status_display }}
+                                        {% else %}
+                                            Created in {{ log.get_to_status_display }}
+                                        {% endif %}
+                                    </div>
+                                    {% if log.note %}
+                                        <div class="text-muted small">{{ log.note }}</div>
+                                    {% endif %}
+                                </div>
+                                <span class="text-muted small">{{ log.changed_at|date:"M d, Y g:i A" }}</span>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p class="text-muted small mb-0">No status history recorded yet.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
