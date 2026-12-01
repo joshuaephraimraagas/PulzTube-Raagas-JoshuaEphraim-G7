@@ -68,3 +68,16 @@ class RoleBasedDashboardTests(TestCase):
         response = self.client.get(reverse('creator_dashboard'), follow=True)
         self.assertEqual(response.status_code, 200)
         self.assertRedirects(response, reverse('admin_dashboard'))
+
+    def test_superuser_defaults_to_admin_and_cannot_open_creator_dashboard(self):
+        """Superusers are assigned ADMIN role and cannot bypass to /creator/."""
+        superuser = CustomUser.objects.create_superuser(
+            username='super_admin',
+            email='super@pulztube.com',
+            password='AdminPassword123!'
+        )
+        self.assertEqual(superuser.role, CustomUser.Role.ADMIN)
+        self.client.login(username='super_admin', password='AdminPassword123!')
+        response = self.client.get(reverse('creator_dashboard'), follow=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertRedirects(response, reverse('admin_dashboard'))

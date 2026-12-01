@@ -29,7 +29,7 @@ class CreatorDashboardView(LoginRequiredMixin, UserPassesTestMixin, TemplateView
 
     def test_func(self):
         user = self.request.user
-        return user.role == CustomUser.Role.CREATOR or user.is_superuser
+        return user.role == CustomUser.Role.CREATOR and not user.is_superuser
 
     def handle_no_permission(self):
         if not self.request.user.is_authenticated:
