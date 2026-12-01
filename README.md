@@ -1,6 +1,6 @@
 # PulzTube: Your Personal YouTube Growth and Content Management Assistant
  
-**Course:** IT317 (Project Management) - Section G9  
+**Course:** CSIT327 (Information Management 2) - Section G7  
 **Product Owner:** Joshua Ephraim Raagas  
 **Institution:** Cebu Institute of Technology - University (CIT-U)  
 **Project Sponsor:** Joemarie Amparo  
