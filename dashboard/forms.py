@@ -1,7 +1,7 @@
 from django import forms
 from django.core.exceptions import ValidationError
 from django.utils import timezone
-from .models import ContentItem
+from .models import ContentItem, ChannelStat
 
 
 def validate_status_business_rules(status, target_date):
@@ -71,3 +71,22 @@ class ContentItemForm(forms.ModelForm):
         if status:
             validate_status_business_rules(status, target_date)
         return cleaned_data
+
+
+class ChannelStatForm(forms.ModelForm):
+    """Manual channel statistics fallback form (WBS 2.2.6)."""
+
+    class Meta:
+        model = ChannelStat
+        fields = ('subscriber_count', 'video_count', 'view_count')
+        widgets = {
+            'subscriber_count': forms.NumberInput(attrs={'class': 'form-control', 'min': 0}),
+            'video_count': forms.NumberInput(attrs={'class': 'form-control', 'min': 0}),
+            'view_count': forms.NumberInput(attrs={'class': 'form-control', 'min': 0}),
+        }
+
+    def clean_view_count(self):
+        views = self.cleaned_data.get('view_count')
+        if views is not None and views < 0:
+            raise ValidationError("Total views cannot be negative.")
+        return views
