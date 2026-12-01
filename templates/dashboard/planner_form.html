@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+
+{% block title %}{% if form.instance.pk %}Edit Video Plan{% else %}New Video Idea{% endif %} - PulzTube{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card shadow-sm border-0 rounded-3">
+            <div class="card-header bg-white py-3 border-0 d-flex justify-content-between align-items-center">
+                <div>
+                    <h4 class="fw-bold mb-0">
+                        <i class="bi {% if form.instance.pk %}bi-pencil-square{% else %}bi-plus-circle-fill{% endif %} text-danger me-2"></i>
+                        {% if form.instance.pk %}Edit Planned Video{% else %}New Video Idea{% endif %}
+                    </h4>
+                    <p class="text-muted small mb-0">
+                        {% if form.instance.pk %}Update details, target date, or production stage.{% else %}Add a video concept to your production pipeline.{% endif %}
+                    </p>
+                </div>
+                <a href="{% url 'planner_list' %}" class="btn btn-outline-secondary btn-sm">
+                    <i class="bi bi-arrow-left me-1"></i>Back to Planner
+                </a>
+            </div>
+            <div class="card-body p-4 pt-2">
+                <form method="post" novalidate>
+                    {% csrf_token %}
+
+                    {% if form.non_field_errors %}
+                        <div class="alert alert-danger py-2 small mb-3">
+                            {% for error in form.non_field_errors %}
+                                <div><i class="bi bi-x-circle me-1"></i>{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+
+                    <div class="mb-3">
+                        <label for="{{ form.title.id_for_label }}" class="form-label fw-semibold small">
+                            Video Title <span class="text-danger">*</span>
+                        </label>
+                        {{ form.title }}
+                        {% if form.title.errors %}
+                            <div class="text-danger small mt-1">{{ form.title.errors|first }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-4">
+                            <label for="{{ form.niche.id_for_label }}" class="form-label fw-semibold small">Content Niche</label>
+                            {{ form.niche }}
+                            {% if form.niche.errors %}
+                                <div class="text-danger small mt-1">{{ form.niche.errors|first }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-4">
+                            <label for="{{ form.status.id_for_label }}" class="form-label fw-semibold small">
+                                Production Stage <span class="text-danger">*</span>
+                            </label>
+                            {{ form.status }}
+                            {% if form.status.errors %}
+                                <div class="text-danger small mt-1">{{ form.status.errors|first }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-4">
+                            <label for="{{ form.target_date.id_for_label }}" class="form-label fw-semibold small">Target Upload Date</label>
+                            {{ form.target_date }}
+                            <div class="form-text small">Required when stage is Scheduled.</div>
+                            {% if form.target_date.errors %}
+                                <div class="text-danger small mt-1">{{ form.target_date.errors|first }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="{{ form.description.id_for_label }}" class="form-label fw-semibold small">Concept & Production Notes</label>
+                        {{ form.description }}
+                        {% if form.description.errors %}
+                            <div class="text-danger small mt-1">{{ form.description.errors|first }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2">
+                        <a href="{% if form.instance.pk %}{% url 'planner_detail' form.instance.pk %}{% else %}{% url 'planner_list' %}{% endif %}" class="btn btn-light">Cancel</a>
+                        <button type="submit" class="btn btn-danger px-4 fw-semibold">
+                            <i class="bi bi-check-lg me-1"></i>{% if form.instance.pk %}Save Changes{% else %}Create Video Plan{% endif %}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

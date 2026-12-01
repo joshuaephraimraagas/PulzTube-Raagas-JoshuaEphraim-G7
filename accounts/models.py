@@ -59,6 +59,12 @@ class CustomUser(AbstractUser):
     def is_admin_user(self):
         return self.role == self.Role.ADMIN or self.is_superuser
 
+    def save(self, *args, **kwargs):
+        # Ensure superusers created via `createsuperuser` are always recorded as ADMIN
+        if self.is_superuser and self.role != self.Role.ADMIN:
+            self.role = self.Role.ADMIN
+        super().save(*args, **kwargs)
+
     def __str__(self):
         if self.channel_name:
             return f"{self.username} ({self.channel_name}) - {self.get_role_display()}"

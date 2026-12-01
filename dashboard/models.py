@@ -59,3 +59,39 @@ class ContentItem(models.Model):
 
     def __str__(self):
         return f"{self.title} [{self.get_status_display()}]"
+
+
+class ContentStatusLog(models.Model):
+    """
+    Records stage transitions for a ContentItem across the 7 production stages
+    (supports WBS 5.3 Content Status Tracking and WBS 6.4 Content History).
+    """
+    content_item = models.ForeignKey(
+        ContentItem,
+        on_delete=models.CASCADE,
+        related_name="status_logs"
+    )
+    changed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="content_status_logs"
+    )
+    from_status = models.CharField(
+        max_length=15,
+        choices=ContentItem.Status.choices,
+        blank=True
+    )
+    to_status = models.CharField(
+        max_length=15,
+        choices=ContentItem.Status.choices
+    )
+    note = models.CharField(max_length=255, blank=True)
+    changed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-changed_at']
+
+    def __str__(self):
+        if self.from_status:
+            return f"{self.content_item.title}: {self.from_status} -> {self.to_status}"
+        return f"{self.content_item.title}: Created as {self.to_status}"

@@ -63,9 +63,12 @@
                                 <a class="nav-link" href="{% url 'admin_dashboard' %}"><i class="bi bi-shield-lock me-1"></i>Admin Dashboard</a>
                             </li>
                         {% endif %}
-                        {% if user.role == 'CREATOR' or user.is_superuser %}
+                        {% if user.role == 'CREATOR' and not user.is_superuser %}
                             <li class="nav-item">
                                 <a class="nav-link" href="{% url 'creator_dashboard' %}"><i class="bi bi-speedometer2 me-1"></i>Creator Dashboard</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" href="{% url 'planner_list' %}"><i class="bi bi-kanban me-1"></i>Content Planner</a>
                             </li>
                         {% endif %}
                     {% endif %}
