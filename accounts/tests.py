@@ -226,3 +226,44 @@ class AccountFeatureTests(TestCase):
         ok_resp = self.client.post(reverse('account_delete'), {'password': 'Password123!'})
         self.assertRedirects(ok_resp, reverse('login'))
         self.assertFalse(CustomUser.objects.filter(pk=self.creator.pk).exists())
+
+    def test_logout_requires_post_only(self):
+        """GET requests to /accounts/logout/ must return 405 and keep the session active."""
+        self.client.login(username='testcreator', password='Password123!')
+        get_resp = self.client.get(reverse('logout'))
+        self.assertEqual(get_resp.status_code, 405)
+        self.assertEqual(self.client.get(reverse('profile')).status_code, 200)
+
+    def test_registration_and_profile_server_side_validation(self):
+        """Server-side validation rejects whitespace names, invalid phone numbers, and invalid channel IDs."""
+        reg_resp = self.client.post(reverse('signup'), {
+            'username': 'badprofileuser',
+            'email': 'bad@pulztube.com',
+            'first_name': '   ',
+            'last_name': 'User',
+            'contact_number': 'not-a-phone',
+            'password1': 'SecurePass123!',
+            'password2': 'SecurePass123!',
+        })
+        self.assertEqual(reg_resp.status_code, 200)
+        self.assertFalse(CustomUser.objects.filter(username='badprofileuser').exists())
+        self.assertFormError(reg_resp.context['form'], 'first_name', 'This field is required.')
+        self.assertFormError(
+            reg_resp.context['form'],
+            'contact_number',
+            'Enter a valid contact number (7-20 digits, optional +, spaces, or hyphens).'
+        )
+
+        self.client.login(username='testcreator', password='Password123!')
+        edit_resp = self.client.post(reverse('profile_edit'), {
+            'first_name': 'Joshua',
+            'last_name': 'Raagas',
+            'email': 'creator@pulztube.com',
+            'channel_id': 'invalid channel with spaces',
+        })
+        self.assertEqual(edit_resp.status_code, 200)
+        self.assertFormError(
+            edit_resp.context['form'],
+            'channel_id',
+            'YouTube handle or Channel ID cannot contain spaces.'
+        )
