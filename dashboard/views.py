@@ -9,7 +9,13 @@ from django.db.models import Count, Q
 from django.utils.http import url_has_allowed_host_and_scheme
 from accounts.models import CustomUser
 from .models import ContentItem, ChannelStat, ContentStatusLog
-from .forms import ContentItemForm, ChannelStatForm, validate_status_business_rules
+from .forms import (
+    ContentItemForm,
+    ChannelStatForm,
+    QuickStatusUpdateForm,
+    YouTubeSyncForm,
+    validate_status_business_rules,
+)
 from .youtube_service import fetch_youtube_channel_stats
 
 
@@ -171,6 +177,11 @@ class ContentItemCreateView(CreatorRequiredMixin, CreateView):
             initial['niche'] = self.request.user.niche
         return initial
 
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs['user'] = self.request.user
+        return kwargs
+
     def form_valid(self, form):
         item = form.save(commit=False)
         item.user = self.request.user
@@ -219,6 +230,11 @@ class ContentItemUpdateView(CreatorRequiredMixin, UpdateView):
     def get_queryset(self):
         return ContentItem.objects.filter(user=self.request.user)
 
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs['user'] = self.request.user
+        return kwargs
+
     def form_valid(self, form):
         previous_status = self.get_object().status
         item = form.save()
@@ -247,7 +263,6 @@ class ContentItemStatusUpdateView(CreatorRequiredMixin, View):
 
     def post(self, request, pk, *args, **kwargs):
         item = get_object_or_404(ContentItem, pk=pk, user=request.user)
-        new_status = request.POST.get('status', '').strip()
         next_url = request.POST.get('next', '').strip()
         redirect_target = (
             next_url
@@ -255,9 +270,12 @@ class ContentItemStatusUpdateView(CreatorRequiredMixin, View):
             else reverse('planner_detail', kwargs={'pk': item.pk})
         )
 
-        if new_status not in ContentItem.Status.values:
+        status_form = QuickStatusUpdateForm(request.POST)
+        if not status_form.is_valid():
             messages.error(request, 'Invalid production stage selected.')
             return redirect(redirect_target)
+
+        new_status = status_form.cleaned_data['status']
 
         if new_status == item.status:
             messages.info(request, f'"{item.title}" is already in {item.get_status_display()}.')
@@ -309,7 +327,13 @@ class YouTubeStatsSyncView(CreatorRequiredMixin, View):
 
     def post(self, request, *args, **kwargs):
         submitted_handle = request.POST.get('channel_id', '').strip()
-        identifier = submitted_handle or request.user.channel_id
+        form = YouTubeSyncForm({'channel_id': submitted_handle or request.user.channel_id})
+        if not form.is_valid():
+            first_err = next(iter(form.errors.values()))[0]
+            messages.error(request, first_err)
+            return redirect('creator_dashboard')
+
+        identifier = form.cleaned_data['channel_id']
 
         if submitted_handle and submitted_handle != request.user.channel_id:
             request.user.channel_id = submitted_handle
@@ -351,5 +375,6 @@ class ManualChannelStatCreateView(CreatorRequiredMixin, View):
             stat.save()
             messages.success(request, 'Channel statistics snapshot recorded manually.')
         else:
-            messages.error(request, 'Could not record channel stats. Please enter valid non-negative numbers.')
+            first_err = next(iter(form.errors.values()))[0]
+            messages.error(request, f'Could not record channel stats: {first_err}')
         return redirect('creator_dashboard')
