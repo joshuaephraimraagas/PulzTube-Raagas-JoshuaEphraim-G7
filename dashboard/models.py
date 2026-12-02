@@ -1,5 +1,8 @@
 from django.db import models
 from django.conf import settings
+from django.core.validators import MinLengthValidator, MinValueValidator
+from .validators import validate_status_business_rules
+
 
 class ChannelStat(models.Model):
     """
@@ -11,9 +14,18 @@ class ChannelStat(models.Model):
         on_delete=models.CASCADE,
         related_name="channel_stats"
     )
-    subscriber_count = models.PositiveIntegerField(default=0)
-    video_count = models.PositiveIntegerField(default=0)
-    view_count = models.BigIntegerField(default=0)
+    subscriber_count = models.PositiveIntegerField(
+        default=0,
+        validators=[MinValueValidator(0)],
+    )
+    video_count = models.PositiveIntegerField(
+        default=0,
+        validators=[MinValueValidator(0)],
+    )
+    view_count = models.PositiveBigIntegerField(
+        default=0,
+        validators=[MinValueValidator(0)],
+    )
     recorded_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -42,7 +54,10 @@ class ContentItem(models.Model):
         on_delete=models.CASCADE,
         related_name="content_items"
     )
-    title = models.CharField(max_length=255)
+    title = models.CharField(
+        max_length=255,
+        validators=[MinLengthValidator(3)],
+    )
     description = models.TextField(blank=True)
     niche = models.CharField(max_length=100, blank=True)
     status = models.CharField(
@@ -56,6 +71,14 @@ class ContentItem(models.Model):
 
     class Meta:
         ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['user', 'status']),
+            models.Index(fields=['user', 'target_date']),
+        ]
+
+    def clean(self):
+        super().clean()
+        validate_status_business_rules(self.status, self.target_date, self.Status.values)
 
     def __str__(self):
         return f"{self.title} [{self.get_status_display()}]"

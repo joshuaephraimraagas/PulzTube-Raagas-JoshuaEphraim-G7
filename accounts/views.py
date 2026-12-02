@@ -79,9 +79,9 @@ class CustomLoginView(LoginView):
 class CustomLogoutView(View):
     """
     Logs out the user, ends the session, and redirects to the login page with a message.
+    POST-only to prevent CSRF / forced-logout via GET requests.
     """
-    def get(self, request, *args, **kwargs):
-        return self.post(request, *args, **kwargs)
+    http_method_names = ['post', 'options']
 
     def post(self, request, *args, **kwargs):
         logout(request)
