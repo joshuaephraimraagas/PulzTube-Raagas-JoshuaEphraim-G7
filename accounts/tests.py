@@ -143,3 +143,86 @@ class AccountFeatureTests(TestCase):
         self.assertEqual(self.creator.first_name, 'Joshua Ephraim')
         self.assertEqual(self.creator.channel_name, 'Joshua Tech Pro')
         self.assertEqual(self.creator.email, 'creator_updated@pulztube.com')
+
+    def test_login_page_includes_double_submit_guard(self):
+        """Login page includes the POST double-submit guard to prevent duplicate login CSRF errors."""
+        response = self.client.get(reverse('login'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'form.dataset.submitting')
+
+    def test_csrf_failure_renders_friendly_page_for_anonymous_and_authenticated_users(self):
+        """Invalid CSRF POST returns 403 with friendly navigation for both logged-out and logged-in sessions."""
+        csrf_client = Client(enforce_csrf_checks=True)
+
+        # Unauthenticated CSRF failure -> Return to Log In
+        anon_resp = csrf_client.post(reverse('login'), {
+            'username': 'testcreator',
+            'password': 'Password123!',
+            'csrfmiddlewaretoken': 'invalid-token',
+        })
+        self.assertEqual(anon_resp.status_code, 403)
+        self.assertContains(anon_resp, 'Security Verification Expired', status_code=403)
+        self.assertContains(anon_resp, 'Return to Log In', status_code=403)
+
+        # Simulate stale-token second POST right after a successful login
+        csrf_client.force_login(self.creator)
+        auth_resp = csrf_client.post(reverse('login'), {
+            'username': 'testcreator',
+            'password': 'Password123!',
+            'csrfmiddlewaretoken': 'stale-token',
+        })
+        self.assertEqual(auth_resp.status_code, 403)
+        self.assertContains(auth_resp, 'Security Verification Expired', status_code=403)
+        self.assertContains(auth_resp, 'Continue to Dashboard', status_code=403)
+
+    def test_custom_password_change_template_and_update(self):
+        """ISS-01: Password change renders PulzTube template, rejects wrong password, and updates on valid input."""
+        self.client.login(username='testcreator', password='Password123!')
+
+        # Profile links to password change and account deletion
+        profile_resp = self.client.get(reverse('profile'))
+        self.assertContains(profile_resp, reverse('password_change'))
+        self.assertContains(profile_resp, reverse('account_delete'))
+
+        get_resp = self.client.get(reverse('password_change'))
+        self.assertEqual(get_resp.status_code, 200)
+        self.assertTemplateUsed(get_resp, 'registration/password_change_form.html')
+        self.assertContains(get_resp, 'Update Password')
+
+        # Wrong current password is rejected
+        bad_resp = self.client.post(reverse('password_change'), {
+            'old_password': 'WrongPassword!',
+            'new_password1': 'NewSecurePass123!',
+            'new_password2': 'NewSecurePass123!',
+        })
+        self.assertEqual(bad_resp.status_code, 200)
+        self.creator.refresh_from_db()
+        self.assertTrue(self.creator.check_password('Password123!'))
+
+        # Valid change succeeds and redirects to profile
+        ok_resp = self.client.post(reverse('password_change'), {
+            'old_password': 'Password123!',
+            'new_password1': 'NewSecurePass123!',
+            'new_password2': 'NewSecurePass123!',
+        })
+        self.assertRedirects(ok_resp, reverse('profile'))
+        self.creator.refresh_from_db()
+        self.assertTrue(self.creator.check_password('NewSecurePass123!'))
+
+    def test_account_deletion_requires_password_and_deletes_user(self):
+        """ISS-01: Account deletion asks for confirmation, validates password, and deletes user data."""
+        self.client.login(username='testcreator', password='Password123!')
+
+        confirm_resp = self.client.get(reverse('account_delete'))
+        self.assertEqual(confirm_resp.status_code, 200)
+        self.assertContains(confirm_resp, 'Delete Your Account?')
+
+        # Wrong password does not delete account
+        wrong_resp = self.client.post(reverse('account_delete'), {'password': 'WrongPassword!'})
+        self.assertEqual(wrong_resp.status_code, 200)
+        self.assertTrue(CustomUser.objects.filter(pk=self.creator.pk).exists())
+
+        # Correct password deletes account and logs out
+        ok_resp = self.client.post(reverse('account_delete'), {'password': 'Password123!'})
+        self.assertRedirects(ok_resp, reverse('login'))
+        self.assertFalse(CustomUser.objects.filter(pk=self.creator.pk).exists())

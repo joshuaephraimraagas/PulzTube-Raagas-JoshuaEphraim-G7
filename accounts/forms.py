@@ -1,5 +1,5 @@
 from django import forms
-from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
+from django.contrib.auth.forms import UserCreationForm, AuthenticationForm, PasswordChangeForm
 from django.core.exceptions import ValidationError
 from .models import CustomUser
 
@@ -109,3 +109,40 @@ class CustomLoginForm(AuthenticationForm):
             'class': 'form-control',
             'placeholder': 'Enter your password'
         })
+
+
+class CustomPasswordChangeForm(PasswordChangeForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        placeholders = {
+            'old_password': 'Enter your current password',
+            'new_password1': 'Enter your new password',
+            'new_password2': 'Confirm your new password',
+        }
+        for field_name, placeholder in placeholders.items():
+            if field_name in self.fields:
+                self.fields[field_name].widget.attrs.update({
+                    'class': 'form-control',
+                    'placeholder': placeholder,
+                })
+
+
+class AccountDeleteConfirmForm(forms.Form):
+    password = forms.CharField(
+        required=True,
+        widget=forms.PasswordInput(attrs={
+            'class': 'form-control',
+            'placeholder': 'Enter your password to confirm deletion',
+        }),
+        label="Current Password",
+    )
+
+    def __init__(self, user, *args, **kwargs):
+        self.user = user
+        super().__init__(*args, **kwargs)
+
+    def clean_password(self):
+        password = self.cleaned_data.get('password', '')
+        if not self.user.check_password(password):
+            raise ValidationError("Incorrect password. Account deletion cancelled.")
+        return password

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}Delete Account - PulzTube{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center my-4">
+    <div class="col-md-7 col-lg-5">
+        <div class="card shadow-sm border-0 rounded-3">
+            <div class="card-body p-4 p-sm-5">
+                <div class="text-center mb-4">
+                    <i class="bi bi-exclamation-triangle-fill text-danger display-4"></i>
+                    <h3 class="fw-bold mt-3">Delete Your Account?</h3>
+                    <p class="text-muted small mt-2 mb-0">
+                        This permanently deletes your account (<strong class="text-dark">@{{ user.username }}</strong>),
+                        planned videos, stage logs, and saved YouTube channel statistics. This action cannot be undone.
+                    </p>
+                </div>
+
+                <form method="post" novalidate>
+                    {% csrf_token %}
+
+                    <div class="mb-3">
+                        <label for="{{ form.password.id_for_label }}" class="form-label fw-semibold small">
+                            Confirm Current Password <span class="text-danger">*</span>
+                        </label>
+                        {{ form.password }}
+                        {% if form.password.errors %}
+                            <div class="text-danger small mt-1">{{ form.password.errors|first }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="d-flex justify-content-center gap-2 mt-4">
+                        <a href="{% url 'profile' %}" class="btn btn-outline-secondary px-4">Cancel</a>
+                        <button type="submit" class="btn btn-danger px-4 fw-semibold">
+                            <i class="bi bi-trash me-1"></i>Yes, Delete Account
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
