@@ -5,6 +5,7 @@ from django.views.generic import TemplateView, ListView, CreateView, DetailView,
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.contrib import messages
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.db.models import Count, Q
 from django.utils.http import url_has_allowed_host_and_scheme
 from accounts.models import CustomUser
@@ -37,12 +38,19 @@ class CreatorRequiredMixin(LoginRequiredMixin, UserPassesTestMixin):
 
     def handle_no_permission(self):
         if not self.request.user.is_authenticated:
-            return redirect('login')
+            return super().handle_no_permission()
         messages.warning(
             self.request,
             "Access restricted: As an Administrator, you have been redirected to the Admin Dashboard."
         )
         return redirect('admin_dashboard')
+
+
+class CreatorOwnedContentMixin(CreatorRequiredMixin):
+    """Scopes ContentItem object views strictly to records owned by request.user."""
+
+    def get_queryset(self):
+        return ContentItem.objects.filter(user=self.request.user)
 
 
 class RoleRedirectView(LoginRequiredMixin, View):
@@ -95,7 +103,7 @@ class AdminDashboardView(LoginRequiredMixin, UserPassesTestMixin, TemplateView):
 
     def handle_no_permission(self):
         if not self.request.user.is_authenticated:
-            return redirect('login')
+            return super().handle_no_permission()
         messages.error(
             self.request,
             "Access Denied: You do not have permission to view the Administrator Dashboard."
@@ -135,7 +143,7 @@ class ContentPlannerListView(CreatorRequiredMixin, ListView):
     }
 
     def get_queryset(self):
-        queryset = ContentItem.objects.filter(user=self.request.user)
+        queryset = ContentItem.objects.filter(user=self.request.user).select_related('user')
 
         query = self.request.GET.get('q', '').strip()
         if query:
@@ -183,16 +191,17 @@ class ContentItemCreateView(CreatorRequiredMixin, CreateView):
         return kwargs
 
     def form_valid(self, form):
-        item = form.save(commit=False)
-        item.user = self.request.user
-        item.save()
-        ContentStatusLog.objects.create(
-            content_item=item,
-            changed_by=self.request.user,
-            from_status='',
-            to_status=item.status,
-            note='Created in Content Planner',
-        )
+        with transaction.atomic():
+            item = form.save(commit=False)
+            item.user = self.request.user
+            item.save()
+            ContentStatusLog.objects.create(
+                content_item=item,
+                changed_by=self.request.user,
+                from_status='',
+                to_status=item.status,
+                note='Created in Content Planner',
+            )
         messages.success(self.request, f'"{item.title}" has been added to your Content Planner!')
         self.object = item
         return redirect(self.get_success_url())
@@ -205,14 +214,11 @@ class ContentItemCreateView(CreatorRequiredMixin, CreateView):
         return reverse('planner_detail', kwargs={'pk': self.object.pk})
 
 
-class ContentItemDetailView(CreatorRequiredMixin, DetailView):
+class ContentItemDetailView(CreatorOwnedContentMixin, DetailView):
     """Displays a single ContentItem and its stage transition history for the owning creator."""
     model = ContentItem
     template_name = 'dashboard/planner_detail.html'
     context_object_name = 'item'
-
-    def get_queryset(self):
-        return ContentItem.objects.filter(user=self.request.user)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -221,14 +227,11 @@ class ContentItemDetailView(CreatorRequiredMixin, DetailView):
         return context
 
 
-class ContentItemUpdateView(CreatorRequiredMixin, UpdateView):
+class ContentItemUpdateView(CreatorOwnedContentMixin, UpdateView):
     """Updates an existing ContentItem owned by request.user and logs stage transitions."""
     model = ContentItem
     form_class = ContentItemForm
     template_name = 'dashboard/planner_form.html'
-
-    def get_queryset(self):
-        return ContentItem.objects.filter(user=self.request.user)
 
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
@@ -236,16 +239,17 @@ class ContentItemUpdateView(CreatorRequiredMixin, UpdateView):
         return kwargs
 
     def form_valid(self, form):
-        previous_status = self.get_object().status
-        item = form.save()
-        if previous_status != item.status:
-            ContentStatusLog.objects.create(
-                content_item=item,
-                changed_by=self.request.user,
-                from_status=previous_status,
-                to_status=item.status,
-                note='Updated via Content Planner edit form',
-            )
+        with transaction.atomic():
+            previous_status = self.get_object().status
+            item = form.save()
+            if previous_status != item.status:
+                ContentStatusLog.objects.create(
+                    content_item=item,
+                    changed_by=self.request.user,
+                    from_status=previous_status,
+                    to_status=item.status,
+                    note='Updated via Content Planner edit form',
+                )
         messages.success(self.request, f'"{item.title}" has been updated.')
         self.object = item
         return redirect(self.get_success_url())
@@ -289,15 +293,16 @@ class ContentItemStatusUpdateView(CreatorRequiredMixin, View):
             return redirect(redirect_target)
 
         old_status = item.status
-        item.status = new_status
-        item.save(update_fields=['status', 'updated_at'])
-        ContentStatusLog.objects.create(
-            content_item=item,
-            changed_by=request.user,
-            from_status=old_status,
-            to_status=new_status,
-            note='Quick stage update',
-        )
+        with transaction.atomic():
+            item.status = new_status
+            item.save(update_fields=['status', 'updated_at'])
+            ContentStatusLog.objects.create(
+                content_item=item,
+                changed_by=request.user,
+                from_status=old_status,
+                to_status=new_status,
+                note='Quick stage update',
+            )
         messages.success(
             request,
             f'Moved "{item.title}" from {dict(ContentItem.Status.choices)[old_status]} to {item.get_status_display()}.'
@@ -305,15 +310,12 @@ class ContentItemStatusUpdateView(CreatorRequiredMixin, View):
         return redirect(redirect_target)
 
 
-class ContentItemDeleteView(CreatorRequiredMixin, DeleteView):
+class ContentItemDeleteView(CreatorOwnedContentMixin, DeleteView):
     """Deletes a ContentItem owned by request.user after confirmation."""
     model = ContentItem
     template_name = 'dashboard/planner_confirm_delete.html'
     context_object_name = 'item'
     success_url = reverse_lazy('planner_list')
-
-    def get_queryset(self):
-        return ContentItem.objects.filter(user=self.request.user)
 
     def form_valid(self, form):
         title = self.object.title
@@ -335,26 +337,27 @@ class YouTubeStatsSyncView(CreatorRequiredMixin, View):
 
         identifier = form.cleaned_data['channel_id']
 
-        if submitted_handle and submitted_handle != request.user.channel_id:
-            request.user.channel_id = submitted_handle
-            request.user.save(update_fields=['channel_id'])
-
         data, error = fetch_youtube_channel_stats(identifier)
         if error:
             messages.error(request, error)
             return redirect('creator_dashboard')
 
-        ChannelStat.objects.create(
-            user=request.user,
-            subscriber_count=data['subscriber_count'],
-            video_count=data['video_count'],
-            view_count=data['view_count'],
-        )
+        with transaction.atomic():
+            if submitted_handle and submitted_handle != request.user.channel_id:
+                request.user.channel_id = submitted_handle
+                request.user.save(update_fields=['channel_id'])
 
-        # Populate channel_name automatically if the creator hasn't set one yet
-        if data.get('channel_title') and not request.user.channel_name:
-            request.user.channel_name = data['channel_title']
-            request.user.save(update_fields=['channel_name'])
+            ChannelStat.objects.create(
+                user=request.user,
+                subscriber_count=data['subscriber_count'],
+                video_count=data['video_count'],
+                view_count=data['view_count'],
+            )
+
+            # Populate channel_name automatically if the creator hasn't set one yet
+            if data.get('channel_title') and not request.user.channel_name:
+                request.user.channel_name = data['channel_title']
+                request.user.save(update_fields=['channel_name'])
 
         messages.success(
             request,
