@@ -5,6 +5,9 @@ from .views import (
     CustomLogoutView,
     ProfileView,
     ProfileEditView,
+    CustomPasswordChangeView,
+    CustomPasswordChangeDoneView,
+    AccountDeleteView,
 )
 
 urlpatterns = [
@@ -13,4 +16,7 @@ urlpatterns = [
     path('logout/', CustomLogoutView.as_view(), name='logout'),
     path('profile/', ProfileView.as_view(), name='profile'),
     path('profile/edit/', ProfileEditView.as_view(), name='profile_edit'),
+    path('profile/delete/', AccountDeleteView.as_view(), name='account_delete'),
+    path('password_change/', CustomPasswordChangeView.as_view(), name='password_change'),
+    path('password_change/done/', CustomPasswordChangeDoneView.as_view(), name='password_change_done'),
 ]
