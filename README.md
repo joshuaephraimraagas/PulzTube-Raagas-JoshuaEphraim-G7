@@ -43,12 +43,24 @@ PulzTube is a full-stack Django web application designed to help aspiring YouTub
   * **Creator Dashboard (`/creator/`):** Displays clickable 7-stage pipeline summary cards, recent planned videos, live YouTube Data API v3 channel stats sync (`@handle` or `UC...` Channel ID via `/creator/sync-stats/`), manual snapshot fallback (`/creator/manual-stats/`), and dated `ChannelStat` history.
   * **Admin Dashboard (`/admin-panel/`):** Displays platform-wide user counts, 7-stage pipeline totals across all creators, and recent creator content activity.
 
+### Phase 3: Increment 3 Hardening (`accounts` & `dashboard`)
+* **PD2 Issues Resolved (ISS-01 & ISS-02):**
+  * Custom PulzTube-themed password change flow (`/accounts/password_change/`) and password-confirmed self-service account deletion (`/accounts/profile/delete/`) linked from `/accounts/profile/`.
+  * Automatic SQLite test-runner fallback in `pulztube/settings.py` so `python manage.py test` works out-of-the-box even when `.env` points to Supabase PostgreSQL.
+* **Validation & Error Handling:**
+  * Server-side validation on all forms (`CustomUserRegistrationForm`, `UserProfileUpdateForm`, `ContentItemForm`, `QuickStatusUpdateForm`, `YouTubeSyncForm`, `ChannelStatForm`), duplicate title+target-date guard, and custom `403`, `403_csrf`, `404`, and `500` templates controlled via `DEBUG` in `.env`.
+* **Security & Data Integrity:**
+  * Client-side POST double-submit guard, POST-only state changes (including `/accounts/logout/`), `transaction.atomic()` around multi-step saves/deletes, model-level `MinLengthValidator`/`MinValueValidator` constraints, and database indexes on `ContentItem`.
+
 ---
 
 ## 4. Git Branching Workflow
 * `main`: Stable release branch (no direct commits; updated via PR from `develop`).
 * `develop`: Integration branch created from `main`.
-* `feature/<feature-name>`: Feature branches created from `develop` and merged back via Pull Requests.
+* Work branches created from `develop` and merged back via Pull Requests:
+  * `fix/<issue>`: Bug fixes (e.g., `fix/pd2-outstanding-issues`)
+  * `hardening/<area>`: Hardening work (e.g., `hardening/validation-error-pages`, `hardening/security-data-integrity`)
+  * `test/<area>`: Automated test suites and documentation (e.g., `test/core-feature-hardening`)
 
 ---
 
@@ -79,6 +91,7 @@ PulzTube is a full-stack Django web application designed to help aspiring YouTub
    ```powershell
    python manage.py test
    ```
+   *(To run verbose tests per app: `python manage.py test -v 2`. Note: `pulztube/settings.py` automatically uses an isolated in-memory SQLite test database during `manage.py test` so tests run cleanly without altering Supabase production data or requiring `CREATEDB` privileges on Supabase.)*
 6. **Start the Development Server:**
    ```powershell
    python manage.py runserver

@@ -2,10 +2,12 @@ from datetime import timedelta
 import io
 import json
 from unittest.mock import patch
-from django.test import TestCase, Client
+from django.core.exceptions import ValidationError
+from django.test import TestCase, Client, RequestFactory, override_settings
 from django.urls import reverse
 from django.contrib.auth import get_user_model
 from django.utils import timezone
+from pulztube.views import custom_server_error
 from .models import ContentItem, ContentStatusLog, ChannelStat
 from .youtube_service import fetch_youtube_channel_stats
 
@@ -393,3 +395,158 @@ class ContentPipelineManagementAndYouTubeTests(TestCase):
         self.assertIsNone(err)
         self.assertIn('forHandle=%40vogn505', captured_urls[0])
         self.assertEqual(data['video_count'], 3)
+
+
+class CoreFeatureHardeningTests(TestCase):
+    """Dedicated hardening tests covering error pages, POST-only endpoints, validators, and atomicity."""
+
+    def setUp(self):
+        self.client = Client()
+        self.creator = CustomUser.objects.create_user(
+            username='hardening_creator',
+            email='hardening_creator@pulztube.com',
+            password='Password123!',
+            role=CustomUser.Role.CREATOR,
+        )
+        self.other_creator = CustomUser.objects.create_user(
+            username='hardening_other',
+            email='hardening_other@pulztube.com',
+            password='Password123!',
+            role=CustomUser.Role.CREATOR,
+        )
+        self.admin = CustomUser.objects.create_user(
+            username='hardening_admin',
+            email='hardening_admin@pulztube.com',
+            password='AdminPassword123!',
+            role=CustomUser.Role.ADMIN,
+        )
+        self.other_item = ContentItem.objects.create(
+            user=self.other_creator,
+            title='Other Creator Planned Video',
+            status=ContentItem.Status.IDEA,
+        )
+
+    @override_settings(DEBUG=False)
+    def test_custom_404_and_500_pages_render_without_traceback(self):
+        """Invalid URLs and nonexistent IDs render custom 404; custom 500 handler renders safely."""
+        self.client.login(username='hardening_creator', password='Password123!')
+
+        missing_url_resp = self.client.get('/this-route-does-not-exist/')
+        self.assertEqual(missing_url_resp.status_code, 404)
+        self.assertTemplateUsed(missing_url_resp, '404.html')
+        self.assertContains(missing_url_resp, 'Page Not Found', status_code=404)
+
+        missing_id_resp = self.client.get(reverse('planner_detail', kwargs={'pk': 999999}))
+        self.assertEqual(missing_id_resp.status_code, 404)
+        self.assertTemplateUsed(missing_id_resp, '404.html')
+
+        non_int_resp = self.client.get('/planner/not-an-id/')
+        self.assertEqual(non_int_resp.status_code, 404)
+        self.assertTemplateUsed(non_int_resp, '404.html')
+
+        factory = RequestFactory()
+        req = factory.get('/trigger-500/')
+        resp_500 = custom_server_error(req)
+        self.assertEqual(resp_500.status_code, 500)
+        self.assertIn(b'Something Went Wrong', resp_500.content)
+
+    def test_duplicate_title_on_same_target_date_rejected(self):
+        """Prevents duplicate planned video with the same title and target_date for the same creator."""
+        self.client.login(username='hardening_creator', password='Password123!')
+        tomorrow = (timezone.localdate() + timedelta(days=1)).isoformat()
+
+        first_resp = self.client.post(reverse('planner_create'), {
+            'title': 'Weekly Channel Recap',
+            'status': ContentItem.Status.SCHEDULED,
+            'target_date': tomorrow,
+        })
+        self.assertEqual(first_resp.status_code, 302)
+
+        dup_resp = self.client.post(reverse('planner_create'), {
+            'title': 'weekly channel recap',
+            'status': ContentItem.Status.PLANNING,
+            'target_date': tomorrow,
+        })
+        self.assertEqual(dup_resp.status_code, 200)
+        self.assertContains(dup_resp, 'already have a planned video with this title scheduled for that target date')
+        self.assertEqual(ContentItem.objects.filter(user=self.creator).count(), 1)
+
+    def test_post_only_endpoints_reject_get_requests(self):
+        """Mutating endpoints reject GET requests with 405 Method Not Allowed."""
+        self.client.login(username='hardening_creator', password='Password123!')
+        own_item = ContentItem.objects.create(
+            user=self.creator,
+            title='Own Video Item',
+            status=ContentItem.Status.IDEA,
+        )
+        for url in [
+            reverse('planner_status_update', kwargs={'pk': own_item.pk}),
+            reverse('youtube_sync_stats'),
+            reverse('manual_channel_stats'),
+        ]:
+            resp = self.client.get(url)
+            self.assertEqual(resp.status_code, 405)
+
+    def test_manual_stats_and_youtube_sync_server_side_validation(self):
+        """Rejects negative manual stats, empty sync handle, and handles containing spaces."""
+        self.client.login(username='hardening_creator', password='Password123!')
+
+        neg_resp = self.client.post(reverse('manual_channel_stats'), {
+            'subscriber_count': -5,
+            'video_count': 2,
+            'view_count': 100,
+        }, follow=True)
+        self.assertRedirects(neg_resp, reverse('creator_dashboard'))
+        self.assertEqual(ChannelStat.objects.filter(user=self.creator).count(), 0)
+
+        empty_sync = self.client.post(reverse('youtube_sync_stats'), {'channel_id': ''}, follow=True)
+        self.assertRedirects(empty_sync, reverse('creator_dashboard'))
+        self.assertContains(empty_sync, 'Please enter a YouTube @handle')
+
+        space_sync = self.client.post(reverse('youtube_sync_stats'), {'channel_id': '@bad handle'}, follow=True)
+        self.assertRedirects(space_sync, reverse('creator_dashboard'))
+        self.assertContains(space_sync, 'cannot contain spaces')
+
+    def test_model_constraints_and_atomic_transaction_rollback(self):
+        """Model full_clean validates constraints and atomic transaction rolls back on log failure."""
+        short_item = ContentItem(user=self.creator, title='Hi', status=ContentItem.Status.IDEA)
+        with self.assertRaises(ValidationError):
+            short_item.full_clean()
+
+        bad_stat = ChannelStat(user=self.creator, subscriber_count=0, video_count=0, view_count=-1)
+        with self.assertRaises(ValidationError):
+            bad_stat.full_clean()
+
+        self.client.login(username='hardening_creator', password='Password123!')
+        with patch('dashboard.views.ContentStatusLog.objects.create', side_effect=RuntimeError('Simulated DB failure')):
+            with self.assertRaises(RuntimeError):
+                self.client.post(reverse('planner_create'), {
+                    'title': 'Atomic Rollback Video',
+                    'status': ContentItem.Status.IDEA,
+                })
+        self.assertFalse(ContentItem.objects.filter(title='Atomic Rollback Video').exists())
+
+    def test_blocked_access_across_roles_and_other_creators_items(self):
+        """Creators cannot open another creator's item or admin panel; admins cannot open planner routes."""
+        self.client.login(username='hardening_creator', password='Password123!')
+        self.assertEqual(
+            self.client.get(reverse('planner_detail', kwargs={'pk': self.other_item.pk})).status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.get(reverse('planner_edit', kwargs={'pk': self.other_item.pk})).status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.get(reverse('planner_delete', kwargs={'pk': self.other_item.pk})).status_code,
+            404,
+        )
+        admin_resp = self.client.get(reverse('admin_dashboard'), follow=True)
+        self.assertRedirects(admin_resp, reverse('creator_dashboard'))
+
+        self.client.login(username='hardening_admin', password='AdminPassword123!')
+        planner_resp = self.client.get(
+            reverse('planner_detail', kwargs={'pk': self.other_item.pk}),
+            follow=True,
+        )
+        self.assertRedirects(planner_resp, reverse('admin_dashboard'))

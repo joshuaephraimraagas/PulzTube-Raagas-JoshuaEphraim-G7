@@ -4,6 +4,7 @@ PulzTube: Your Personal YouTube Growth and Content Management Assistant
 """
 
 import os
+import sys
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -22,7 +23,7 @@ SECRET_KEY = os.environ.get(
     'django-insecure-pulztube-dev-key-change-in-production-2026'
 )
 
-DEBUG = os.environ.get('DEBUG', 'True').lower() in ('true', '1', 'yes')
+DEBUG = os.environ.get('DEBUG', 'False').lower() in ('true', '1', 'yes')
 
 ALLOWED_HOSTS = os.environ.get('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
 
@@ -70,10 +71,19 @@ WSGI_APPLICATION = 'pulztube.wsgi.application'
 
 # Database Configuration
 # Supabase (PostgreSQL) is configured via DATABASE_URL in .env.
-# If DATABASE_URL is not set yet, falls back to SQLite for initial local development.
+# If DATABASE_URL is not set yet, or when running `manage.py test` (ISS-02:
+# managed Supabase roles typically lack CREATEDB permission for Django test DBs),
+# falls back to isolated SQLite unless USE_REMOTE_TEST_DB=True is explicitly set.
 DATABASE_URL = os.environ.get('DATABASE_URL', '').strip()
+RUNNING_TESTS = len(sys.argv) > 1 and sys.argv[1] == 'test'
+USE_REMOTE_TEST_DB = os.environ.get('USE_REMOTE_TEST_DB', 'False').lower() in ('true', '1', 'yes')
 
-if DATABASE_URL and '[YOUR-DATABASE-PASSWORD]' not in DATABASE_URL and '[YOUR-PASSWORD]' not in DATABASE_URL:
+if (
+    DATABASE_URL
+    and '[YOUR-DATABASE-PASSWORD]' not in DATABASE_URL
+    and '[YOUR-PASSWORD]' not in DATABASE_URL
+    and (not RUNNING_TESTS or USE_REMOTE_TEST_DB)
+):
     try:
         import dj_database_url
         DATABASES = {
@@ -122,6 +132,7 @@ AUTH_USER_MODEL = 'accounts.CustomUser'
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'role_redirect'
 LOGOUT_REDIRECT_URL = 'login'
+CSRF_FAILURE_VIEW = 'accounts.views.csrf_failure'
 
 # Internationalization
 LANGUAGE_CODE = 'en-us'
