@@ -33,6 +33,7 @@ wheels/
 
 # Media uploads
 media/
+staticfiles/
 backups/
 
 # IDE & OS
