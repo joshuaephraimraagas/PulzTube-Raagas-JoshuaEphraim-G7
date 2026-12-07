@@ -3,7 +3,9 @@
 **Course:** CSIT327 (Information Management 2) - Section G7  
 **Name:** Joshua Ephraim Raagas  
 **School:** Cebu Institute of Technology - University (CIT-U)  
-**Instructor:** Frederick L. Revilleza Jr.
+**Instructor:** Frederick L. Revilleza Jr.  
+**Live Deployment:** [https://pulztube-raagas-joshuaephraim-g7.onrender.com/](https://pulztube-raagas-joshuaephraim-g7.onrender.com/)  
+**GitHub Repository:** [https://github.com/joshuaephraimraagas/PulzTube-Raagas-JoshuaEphraim-G7](https://github.com/joshuaephraimraagas/PulzTube-Raagas-JoshuaEphraim-G7)
 
 ---
 
@@ -16,7 +18,8 @@ PulzTube is a full-stack Django web application designed to help aspiring YouTub
 * **Backend & Frontend:** Full-Stack Django (with Django Templates & Bootstrap 5)
 * **Database:** PostgreSQL / Supabase (configured via `.env` with local SQLite fallback for tests/offline dev)
 * **External Integration:** YouTube Data API v3 (public channel statistics retrieval with manual fallback) & Groq AI API (with automatic rate-limit handling and rule-based fallback)
-* **Authentication:** Custom User model (`accounts.CustomUser`) with Django built-in password hashing
+* **Authentication:** Custom User model (`accounts.CustomUser`) with Django built-in password hashing and Gmail SMTP Password Reset
+* **Deployment & Static Serving:** Render (Free Web Service) with Gunicorn (`pulztube.wsgi:application`) and WhiteNoise (`CompressedStaticFilesStorage`)
 
 ---
 
@@ -64,17 +67,50 @@ PulzTube is a full-stack Django web application designed to help aspiring YouTub
 
 ---
 
-## 4. Git Branching Workflow
-* `main`: Stable release branch (no direct commits; updated via PR from `develop`).
+## 4. Live Deployment & Test Accounts
+
+* **Deployment URL:** [https://pulztube-raagas-joshuaephraim-g7.onrender.com/](https://pulztube-raagas-joshuaephraim-g7.onrender.com/)
+* **Custom 404 Verification:** Visiting any invalid path (e.g. `/this-page-does-not-exist/`) renders PulzTube's custom 404 page (`DEBUG=False`).
+* *(Note: Render Free Tier instances spin down after ~15 minutes of inactivity; the first request after idle may take ~30–50 seconds to wake up.)*
+
+### Test Accounts (1 per Role)
+
+| Role | Username | Password | Sample Data Included |
+| :--- | :--- | :--- | :--- |
+| **Content Creator (`CREATOR`)** | `creator_demo` | `CreatorDemo2026!` | 10 planned/published videos across all 7 stages, 4 dated channel stat snapshots, 2 creator goals, 2 saved AI evaluations, and active reminders |
+| **Administrator (`ADMIN`)** | `admin_demo` | `AdminDemo2026!` | Full access to `/admin-panel/` platform oversight & `/admin/` |
+
+---
+
+## 5. Production Deployment Steps (Render + Supabase)
+
+1. **Prepare Production Settings (`deploy/production-settings` branch):**
+   * Added `gunicorn` and `whitenoise` to `requirements.txt`.
+   * Enabled `WhiteNoiseMiddleware`, `CompressedStaticFilesStorage`, `CSRF_TRUSTED_ORIGINS`, automatic `RENDER_EXTERNAL_HOSTNAME` host/origin allowlisting, `SECURE_PROXY_SSL_HEADER`, and HTTPS-only session/CSRF cookies when `DEBUG=False` in `pulztube/settings.py`.
+   * Created `build.sh` (`pip install -r requirements.txt`, `python manage.py collectstatic --no-input`, `python manage.py migrate`) and `Procfile` (`web: gunicorn pulztube.wsgi:application --bind 0.0.0.0:$PORT`).
+2. **Merge to `main` via Pull Requests:**
+   * Merged `deploy/production-settings` → `develop` (PR #14), then `develop` → `main` (PR #15).
+3. **Configure Render Web Service:**
+   * Created a Free **Python 3** Web Service connected to `joshuaephraimraagas/PulzTube-Raagas-JoshuaEphraim-G7` on branch **`main`**.
+   * Set **Build Command** to `./build.sh` and **Start Command** to `gunicorn pulztube.wsgi:application`.
+   * Configured production environment variables in Render (`DEBUG=False`, strong random `SECRET_KEY`, Supabase **Session Pooler** `DATABASE_URL` for IPv4 compatibility, `YOUTUBE_API_KEY`, `GROQ_API_KEY`, `GROQ_MODEL=openai/gpt-oss-120b`, and Gmail SMTP `EMAIL_*` settings).
+4. **Verify Live Deployment:**
+   * Confirmed `build.sh` ran `collectstatic` and `migrate` against Supabase PostgreSQL and Gunicorn booted cleanly at `https://pulztube-raagas-joshuaephraim-g7.onrender.com/`.
+
+---
+
+## 6. Git Branching Workflow
+* `main`: Stable release branch (deployed to Render; no direct commits; updated via PR from `develop`).
 * `develop`: Integration branch created from `main`.
 * Work branches created from `develop` and merged back via Pull Requests:
   * `fix/<issue>`: Bug fixes (e.g., `fix/pd2-outstanding-issues`)
   * `hardening/<area>`: Hardening work (e.g., `hardening/validation-error-pages`, `hardening/security-data-integrity`)
   * `test/<area>`: Automated test suites and documentation (e.g., `test/core-feature-hardening`)
+  * `deploy/<task>`: Production deployment & final docs (e.g., `deploy/production-settings`)
 
 ---
 
-## 5. Local Setup Instructions
+## 7. Local Setup Instructions
 1. **Activate virtual environment:**
    ```powershell
    .venv\Scripts\activate

@@ -210,43 +210,43 @@
             <div class="card-body pb-2">
                 <div class="row g-2 text-center mb-3">
                     <div class="col-6 col-sm-3 col-lg">
-                        <a href="{% url 'planner_list' %}?status=IDEA" class="d-block text-decoration-none detail-subcard py-2">
+                        <a href="{% url 'planner_list' %}?status=IDEA" class="pipeline-stage-btn" style="--stage-color: #e2e8f0; --stage-glow: rgba(226, 232, 240, 0.55);">
                             <div class="text-muted" style="font-size: 0.7rem;">1. Idea</div>
                             <div class="fw-bold fs-5 text-dark">{{ status_counts.IDEA }}</div>
                         </a>
                     </div>
                     <div class="col-6 col-sm-3 col-lg">
-                        <a href="{% url 'planner_list' %}?status=PLANNING" class="d-block text-decoration-none detail-subcard py-2">
+                        <a href="{% url 'planner_list' %}?status=PLANNING" class="pipeline-stage-btn" style="--stage-color: #0d6efd; --stage-glow: rgba(13, 110, 253, 0.60);">
                             <div class="text-muted" style="font-size: 0.7rem;">2. Planning</div>
                             <div class="fw-bold fs-5 text-primary">{{ status_counts.PLANNING }}</div>
                         </a>
                     </div>
                     <div class="col-6 col-sm-3 col-lg">
-                        <a href="{% url 'planner_list' %}?status=RECORDING" class="d-block text-decoration-none detail-subcard py-2">
+                        <a href="{% url 'planner_list' %}?status=RECORDING" class="pipeline-stage-btn" style="--stage-color: #ffc107; --stage-glow: rgba(255, 193, 7, 0.60);">
                             <div class="text-muted" style="font-size: 0.7rem;">3. Recording</div>
                             <div class="fw-bold fs-5 text-warning">{{ status_counts.RECORDING }}</div>
                         </a>
                     </div>
                     <div class="col-6 col-sm-3 col-lg">
-                        <a href="{% url 'planner_list' %}?status=EDITING" class="d-block text-decoration-none detail-subcard py-2">
+                        <a href="{% url 'planner_list' %}?status=EDITING" class="pipeline-stage-btn" style="--stage-color: #0dcaf0; --stage-glow: rgba(13, 202, 240, 0.60);">
                             <div class="text-muted" style="font-size: 0.7rem;">4. Editing</div>
                             <div class="fw-bold fs-5 text-info">{{ status_counts.EDITING }}</div>
                         </a>
                     </div>
                     <div class="col-6 col-sm-3 col-lg">
-                        <a href="{% url 'planner_list' %}?status=READY" class="d-block text-decoration-none detail-subcard py-2">
+                        <a href="{% url 'planner_list' %}?status=READY" class="pipeline-stage-btn" style="--stage-color: #94a3b8; --stage-glow: rgba(148, 163, 184, 0.60);">
                             <div class="text-muted" style="font-size: 0.7rem;">5. Ready</div>
                             <div class="fw-bold fs-5 text-secondary">{{ status_counts.READY }}</div>
                         </a>
                     </div>
                     <div class="col-6 col-sm-3 col-lg">
-                        <a href="{% url 'planner_list' %}?status=SCHEDULED" class="d-block text-decoration-none detail-subcard py-2">
+                        <a href="{% url 'planner_list' %}?status=SCHEDULED" class="pipeline-stage-btn" style="--stage-color: #e11d48; --stage-glow: rgba(225, 29, 72, 0.65);">
                             <div class="text-muted" style="font-size: 0.7rem;">6. Scheduled</div>
                             <div class="fw-bold fs-5 text-danger">{{ status_counts.SCHEDULED }}</div>
                         </a>
                     </div>
                     <div class="col-6 col-sm-3 col-lg">
-                        <a href="{% url 'planner_list' %}?status=PUBLISHED" class="d-block text-decoration-none detail-subcard py-2">
+                        <a href="{% url 'planner_list' %}?status=PUBLISHED" class="pipeline-stage-btn" style="--stage-color: #198754; --stage-glow: rgba(25, 135, 84, 0.65);">
                             <div class="text-muted" style="font-size: 0.7rem;">7. Published</div>
                             <div class="fw-bold fs-5 text-success">{{ status_counts.PUBLISHED }}</div>
                         </a>
