@@ -13,13 +13,11 @@ class CustomUser(AbstractUser):
         help_text="Role determining user dashboard access and permissions."
     )
 
-    # Unique email required by project rubric
     email = models.EmailField(
         unique=True,
         help_text="Required. Must be a valid and unique email address."
     )
 
-    # Creator-specific attributes
     channel_name = models.CharField(
         max_length=150,
         blank=True,
@@ -60,7 +58,6 @@ class CustomUser(AbstractUser):
         return self.role == self.Role.ADMIN or self.is_superuser
 
     def save(self, *args, **kwargs):
-        # Ensure superusers created via `createsuperuser` are always recorded as ADMIN
         if self.is_superuser and self.role != self.Role.ADMIN:
             self.role = self.Role.ADMIN
         super().save(*args, **kwargs)

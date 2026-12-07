@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+
+{% block title %}Reminders & Notifications - PulzTube{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-4">
+    <div>
+        <h2 class="fw-bold mb-1"><i class="bi bi-bell-fill text-danger me-2"></i>Reminders &amp; Notifications</h2>
+        <p class="text-muted small mb-0">Stay on top of upcoming uploads, overdue tasks, unfinished content, and custom creator reminders.</p>
+    </div>
+    <a href="{% url 'upload_schedule' %}" class="btn btn-outline-dark btn-sm">
+        <i class="bi bi-calendar3 me-1"></i>Upload Calendar
+    </a>
+</div>
+
+<div class="row g-3 mb-4">
+
+    <div class="col-lg-4">
+        <div class="card shadow-sm border-0 rounded-3 h-100 border-top border-danger border-3">
+            <div class="card-header bg-white py-3 border-0 d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0 text-danger"><i class="bi bi-exclamation-octagon-fill me-1"></i>Overdue Tasks</h6>
+                <span class="badge bg-danger">{{ overdue_tasks|length }}</span>
+            </div>
+            <div class="card-body pt-0">
+                {% if overdue_tasks %}
+                    <ul class="list-group list-group-flush small">
+                        {% for item in overdue_tasks %}
+                            <li class="list-group-item px-0">
+                                <a href="{% url 'planner_detail' item.pk %}" class="fw-semibold text-dark text-decoration-none">{{ item.title }}</a>
+                                <div class="text-danger">Was due {{ item.target_date|date:"M d, Y" }} &bull; {{ item.get_status_display }}</div>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p class="text-muted small mb-0">No overdue tasks — great job staying on schedule!</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card shadow-sm border-0 rounded-3 h-100 border-top border-warning border-3">
+            <div class="card-header bg-white py-3 border-0 d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-calendar-check-fill text-warning me-1"></i>Upcoming Uploads (7 Days)</h6>
+                <span class="badge bg-warning text-dark">{{ upcoming_uploads|length }}</span>
+            </div>
+            <div class="card-body pt-0">
+                {% if upcoming_uploads %}
+                    <ul class="list-group list-group-flush small">
+                        {% for item in upcoming_uploads %}
+                            <li class="list-group-item px-0">
+                                <a href="{% url 'planner_detail' item.pk %}" class="fw-semibold text-dark text-decoration-none">{{ item.title }}</a>
+                                <div class="text-muted">Target {{ item.target_date|date:"M d, Y" }} &bull; {{ item.get_status_display }}</div>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p class="text-muted small mb-0">No uploads due in the next 7 days.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card shadow-sm border-0 rounded-3 h-100 border-top border-primary border-3">
+            <div class="card-header bg-white py-3 border-0 d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0 text-primary"><i class="bi bi-hourglass-split me-1"></i>Unfinished &amp; Unscheduled</h6>
+                <span class="badge bg-primary">{{ unfinished_unscheduled|length }}</span>
+            </div>
+            <div class="card-body pt-0">
+                {% if unfinished_unscheduled %}
+                    <ul class="list-group list-group-flush small">
+                        {% for item in unfinished_unscheduled|slice:":6" %}
+                            <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                                <a href="{% url 'planner_detail' item.pk %}" class="fw-semibold text-dark text-decoration-none text-truncate me-2">{{ item.title }}</a>
+                                <span class="badge bg-light text-secondary border">{{ item.get_status_display }}</span>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p class="text-muted small mb-0">All unfinished content has a target date assigned.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="card shadow-sm border-0 rounded-3">
+            <div class="card-header bg-white py-3 border-0">
+                <h6 class="fw-bold mb-0"><i class="bi bi-plus-circle text-danger me-2"></i>Add Custom Reminder</h6>
+            </div>
+            <div class="card-body pt-0">
+                <form method="post" novalidate>
+                    {% csrf_token %}
+                    {% for field in form %}
+                        <div class="mb-3">
+                            <label for="{{ field.id_for_label }}" class="form-label small fw-semibold">
+                                {{ field.label }}{% if field.field.required %} <span class="text-danger">*</span>{% endif %}
+                            </label>
+                            {{ field }}
+                            {% if field.errors %}
+                                <div class="text-danger small mt-1">{{ field.errors|first }}</div>
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+                    <button type="submit" class="btn btn-danger btn-sm w-100 fw-semibold">Save Reminder</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card shadow-sm border-0 rounded-3">
+            <div class="card-header bg-white py-3 border-0 d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0"><i class="bi bi-list-check text-danger me-2"></i>Scheduled Activity Reminders</h6>
+                <span class="badge bg-light text-dark border">{{ custom_reminders|length }} Total</span>
+            </div>
+            <div class="card-body pt-0">
+                {% if custom_reminders %}
+                    <ul class="list-group list-group-flush small">
+                        {% for r in custom_reminders %}
+                            <li class="list-group-item px-0 d-flex justify-content-between align-items-start gap-2">
+                                <div class="{% if r.is_dismissed %}text-decoration-line-through text-muted{% endif %}">
+                                    <div class="fw-semibold">{{ r.title }}</div>
+                                    <div class="text-muted">
+                                        Due {{ r.due_date|date:"M d, Y" }} &bull; {{ r.get_reminder_type_display }}
+                                        {% if r.content_item %}&bull; Video: {{ r.content_item.title }}{% endif %}
+                                    </div>
+                                    {% if r.notes %}<div class="text-muted mt-1">{{ r.notes }}</div>{% endif %}
+                                </div>
+                                <div class="d-flex gap-1">
+                                    <form method="post" action="{% url 'reminder_toggle' r.pk %}">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-outline-secondary btn-sm">
+                                            {% if r.is_dismissed %}Restore{% else %}Done{% endif %}
+                                        </button>
+                                    </form>
+                                    <a href="{% url 'reminder_delete' r.pk %}" class="btn btn-outline-danger btn-sm" title="Delete">
+                                        <i class="bi bi-trash"></i>
+                                    </a>
+                                </div>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p class="text-muted small mb-0">No custom reminders yet. Add one on the left for filming, editing, or thumbnail prep.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

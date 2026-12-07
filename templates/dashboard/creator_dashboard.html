@@ -3,330 +3,558 @@
 {% block title %}Creator Dashboard - PulzTube{% endblock %}
 
 {% block content %}
-<!-- Creator Welcome Header -->
-<div class="card shadow-sm border-0 rounded-3 mb-4 bg-dark text-white p-4">
-    <div class="row align-items-center">
-        <div class="col-md-8">
-            <div class="d-flex align-items-center gap-2 mb-2">
-                <span class="badge bg-danger text-white px-2 py-1 small">
-                    <i class="bi bi-broadcast me-1"></i>Creator Workspace
-                </span>
-                {% if user.niche %}
-                    <span class="badge bg-secondary text-white px-2 py-1 small">{{ user.niche }}</span>
-                {% endif %}
-            </div>
-            <h2 class="fw-bold mb-1">
-                Welcome back, {{ user.first_name|default:user.username }}!
-            </h2>
-            <p class="text-secondary mb-0">
-                Channel: <strong class="text-white">{{ user.channel_name|default:"Channel not named" }}</strong>
-                {% if user.channel_id %}
-                    &bull; <span class="text-light">({{ user.channel_id }})</span>
-                {% endif %}
-            </p>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h3 class="fw-bold mb-0">Creator Workspace</h3>
+        <div class="text-muted small">
+            {{ user.channel_name|default:user.username }}
+            {% if user.channel_id %}&bull; {{ user.channel_id }}{% endif %}
+            {% if user.niche %}&bull; <span class="text-danger fw-semibold">{{ user.niche }}</span>{% endif %}
         </div>
-        <div class="col-md-4 text-md-end mt-3 mt-md-0 d-flex flex-wrap justify-content-md-end gap-2">
-            <a href="{% url 'planner_create' %}" class="btn btn-danger btn-sm">
-                <i class="bi bi-plus-lg me-1"></i>New Video Idea
-            </a>
-            <a href="{% url 'planner_list' %}" class="btn btn-outline-light btn-sm">
-                <i class="bi bi-kanban me-1"></i>Content Planner
-            </a>
-            <a href="{% url 'profile_edit' %}" class="btn btn-outline-light btn-sm">
-                <i class="bi bi-gear me-1"></i>Channel Settings
-            </a>
-        </div>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'planner_create' %}" class="btn btn-danger btn-sm">
+            <i class="bi bi-plus-lg me-1"></i>New Video Idea
+        </a>
+        <a href="{% url 'ai_hub' %}" class="btn btn-outline-dark btn-sm">
+            <i class="bi bi-stars text-danger me-1"></i>AI Tools
+        </a>
     </div>
 </div>
 
-<!-- Channel Stats & YouTube Data API Sync -->
-<div class="card shadow-sm border-0 rounded-3 mb-4">
-    <div class="card-body p-3">
-        <div class="row g-2 align-items-center justify-content-between">
-            <div class="col-lg-5">
-                <h6 class="fw-bold mb-0"><i class="bi bi-youtube text-danger me-2"></i>YouTube Public Channel Stats</h6>
-                <div class="text-muted small">
-                    {% if latest_stat %}
-                        Last synced {{ latest_stat.recorded_at|date:"M d, Y g:i A" }}
-                    {% else %}
-                        Sync using your YouTube @handle or Channel ID (or enter manually).
-                    {% endif %}
+<div class="row g-3">
+
+    <div class="col-xl-8">
+
+        <div class="card mb-3">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                    <h6 class="fw-bold mb-0">Channel Performance &amp; Sync</h6>
+                    <div class="text-muted" style="font-size: 0.75rem;">
+                        {% if latest_stat %}Last synced {{ latest_stat.recorded_at|date:"M d, Y g:i A" }}{% else %}Connect your YouTube @handle or Channel ID{% endif %}
+                    </div>
                 </div>
-            </div>
-            <div class="col-lg-7">
-                <form method="post" action="{% url 'youtube_sync_stats' %}" class="row g-2 justify-content-lg-end">
+                <form method="post" action="{% url 'youtube_sync_stats' %}" class="d-flex flex-wrap align-items-center gap-2">
                     {% csrf_token %}
-                    <div class="col-sm-6">
-                        <input type="text" name="channel_id" value="{{ user.channel_id }}" class="form-control form-control-sm"
-                               placeholder="@handle (e.g. @vogn505) or UC... Channel ID">
-                    </div>
-                    <div class="col-auto">
-                        <button type="submit" class="btn btn-danger btn-sm fw-semibold">
-                            <i class="bi bi-arrow-repeat me-1"></i>Sync YouTube Stats
-                        </button>
-                    </div>
-                    <div class="col-auto">
-                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="collapse" data-bs-target="#manualStatsCollapse">
-                            Manual Entry
-                        </button>
-                    </div>
+                    <input type="text" name="channel_id" value="{{ user.channel_id }}" class="form-control form-control-sm" style="width: 190px;"
+                           placeholder="@handle or UC... ID">
+                    <button type="submit" class="btn btn-danger btn-sm">
+                        <i class="bi bi-arrow-repeat me-1"></i>Sync
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="collapse" data-bs-target="#manualStatsCollapse">
+                        Manual
+                    </button>
                 </form>
             </div>
+
+            <div class="card-body">
+                <div class="collapse mb-3 pb-3 border-bottom" id="manualStatsCollapse">
+                    <form method="post" action="{% url 'manual_channel_stats' %}" class="row g-2 align-items-end">
+                        {% csrf_token %}
+                        <div class="col-sm-3">
+                            <label class="form-label small fw-semibold mb-1">Subscribers</label>
+                            {{ stat_form.subscriber_count }}
+                        </div>
+                        <div class="col-sm-3">
+                            <label class="form-label small fw-semibold mb-1">Total Videos</label>
+                            {{ stat_form.video_count }}
+                        </div>
+                        <div class="col-sm-3">
+                            <label class="form-label small fw-semibold mb-1">Total Views</label>
+                            {{ stat_form.view_count }}
+                        </div>
+                        <div class="col-sm-3">
+                            <button type="submit" class="btn btn-dark btn-sm w-100">Save Snapshot</button>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-4">
+                        <div class="card h-100 overflow-hidden">
+                            <div class="feature-card-banner banner-crimson">
+                                <span class="badge bg-white text-dark">Subscribers</span>
+                                <i class="bi bi-people-fill fs-3 opacity-75"></i>
+                            </div>
+                            <div class="card-body p-3">
+                                <div class="fs-2 fw-bold mb-1">{% if latest_stat %}{{ latest_stat.subscriber_count }}{% else %}--{% endif %}</div>
+                                <div class="text-muted small">Public YouTube subscribers synced via Data API v3.</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card h-100 overflow-hidden">
+                            <div class="feature-card-banner banner-rose">
+                                <span class="badge bg-white text-dark">Total Videos</span>
+                                <i class="bi bi-play-btn-fill fs-3 opacity-75"></i>
+                            </div>
+                            <div class="card-body p-3">
+                                <div class="fs-2 fw-bold mb-1">{% if latest_stat %}{{ latest_stat.video_count }}{% else %}--{% endif %}</div>
+                                <div class="text-muted small">Public uploads &amp; Shorts tracked in your channel history.</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card h-100 overflow-hidden">
+                            <div class="feature-card-banner banner-obsidian">
+                                <span class="badge bg-white text-dark">Total Views</span>
+                                <i class="bi bi-eye-fill fs-3 opacity-75"></i>
+                            </div>
+                            <div class="card-body p-3">
+                                <div class="fs-2 fw-bold mb-1">{% if latest_stat %}{{ latest_stat.view_count }}{% else %}--{% endif %}</div>
+                                <div class="text-muted small">Lifetime public channel views across all uploads.</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row g-3">
+
+                    <div class="col-md-4">
+                        <div class="detail-subcard h-100 d-flex flex-column">
+                            <div class="d-flex justify-content-between align-items-start mb-1">
+                                <div>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="fs-4 fw-bold">{{ total_items }}</span>
+                                        <span class="badge bg-success-subtle text-success" style="font-size: 0.68rem;">7 Stages</span>
+                                    </div>
+                                    <div class="text-muted" style="font-size: 0.74rem;">Videos per Status</div>
+                                </div>
+                                <a href="{% url 'planner_list' %}" class="text-danger text-decoration-none" style="font-size: 0.72rem;">Planner</a>
+                            </div>
+                            {% if total_items %}
+                                <div class="d-flex align-items-center gap-3 my-auto pt-2">
+                                    <div style="width: 112px; height: 112px; flex-shrink: 0;">
+                                        <canvas id="videosPerStatusChart"></canvas>
+                                    </div>
+                                    <div class="flex-grow-1" style="font-size: 0.73rem;">
+                                        <div class="d-flex justify-content-between mb-1">
+                                            <span class="text-muted"><span class="d-inline-block rounded-circle me-1" style="width:7px;height:7px;background:#10b981;"></span>Published</span>
+                                            <strong class="text-dark">{{ status_counts.PUBLISHED }}</strong>
+                                        </div>
+                                        <div class="d-flex justify-content-between mb-1">
+                                            <span class="text-muted"><span class="d-inline-block rounded-circle me-1" style="width:7px;height:7px;background:#e11d48;"></span>Scheduled</span>
+                                            <strong class="text-dark">{{ status_counts.SCHEDULED }}</strong>
+                                        </div>
+                                        <div class="d-flex justify-content-between mb-1">
+                                            <span class="text-muted"><span class="d-inline-block rounded-circle me-1" style="width:7px;height:7px;background:#0ea5e9;"></span>In Progress</span>
+                                            <strong class="text-dark">{{ status_counts.PLANNING|add:status_counts.RECORDING|add:status_counts.EDITING|add:status_counts.READY }}</strong>
+                                        </div>
+                                        <div class="d-flex justify-content-between">
+                                            <span class="text-muted"><span class="d-inline-block rounded-circle me-1" style="width:7px;height:7px;background:#f59e0b;"></span>Ideas</span>
+                                            <strong class="text-dark">{{ status_counts.IDEA }}</strong>
+                                        </div>
+                                    </div>
+                                </div>
+                            {% else %}
+                                <div class="text-center text-muted small my-auto py-4">Add videos to view stages.</div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="detail-subcard h-100 d-flex flex-column">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <div>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="fs-4 fw-bold">{{ status_counts.PUBLISHED }}</span>
+                                        <span class="badge bg-primary-subtle text-primary" style="font-size: 0.68rem;">6 Mos</span>
+                                    </div>
+                                    <div class="text-muted" style="font-size: 0.74rem;">Uploads per Month</div>
+                                </div>
+                                <a href="{% url 'progress_tracking' %}" class="text-danger text-decoration-none" style="font-size: 0.72rem;">Progress</a>
+                            </div>
+                            <div class="mt-auto" style="height: 120px;">
+                                <canvas id="monthlyUploadsChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="detail-subcard h-100 d-flex flex-column">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <div>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="fs-4 fw-bold">{% if latest_stat %}{{ latest_stat.subscriber_count }}{% else %}0{% endif %}</span>
+                                        <span class="badge bg-danger-subtle text-danger" style="font-size: 0.68rem;">Subscribers</span>
+                                    </div>
+                                    <div class="text-muted" style="font-size: 0.74rem;">Channel Growth Over Time</div>
+                                </div>
+                                <span class="text-muted" style="font-size: 0.7rem;">Dated</span>
+                            </div>
+                            {% if has_channel_growth %}
+                                <div class="mt-auto" style="height: 120px;">
+                                    <canvas id="channelGrowthChart"></canvas>
+                                </div>
+                            {% else %}
+                                <div class="text-center text-muted small my-auto py-4">Sync stats to plot growth.</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
 
-        <div class="collapse mt-3 border-top pt-3" id="manualStatsCollapse">
-            <form method="post" action="{% url 'manual_channel_stats' %}" class="row g-2 align-items-end">
-                {% csrf_token %}
-                <div class="col-sm-3">
-                    <label class="form-label small fw-semibold mb-1">Subscribers</label>
-                    {{ stat_form.subscriber_count }}
+        <div class="card mb-3">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div class="d-flex align-items-center gap-2">
+                    <h6 class="fw-bold mb-0">Content Production Pipeline</h6>
+                    <span class="badge bg-light text-dark border">{{ total_items }} Items</span>
                 </div>
-                <div class="col-sm-3">
-                    <label class="form-label small fw-semibold mb-1">Total Videos</label>
-                    {{ stat_form.video_count }}
+                <div class="d-flex gap-2">
+                    <a href="{% url 'planner_list' %}" class="btn btn-outline-secondary btn-sm">View All</a>
+                    <a href="{% url 'planner_create' %}" class="btn btn-danger btn-sm">+ Add Video</a>
                 </div>
-                <div class="col-sm-3">
-                    <label class="form-label small fw-semibold mb-1">Total Views</label>
-                    {{ stat_form.view_count }}
+            </div>
+            <div class="card-body pb-2">
+                <div class="row g-2 text-center mb-3">
+                    <div class="col-6 col-sm-3 col-lg">
+                        <a href="{% url 'planner_list' %}?status=IDEA" class="d-block text-decoration-none detail-subcard py-2">
+                            <div class="text-muted" style="font-size: 0.7rem;">1. Idea</div>
+                            <div class="fw-bold fs-5 text-dark">{{ status_counts.IDEA }}</div>
+                        </a>
+                    </div>
+                    <div class="col-6 col-sm-3 col-lg">
+                        <a href="{% url 'planner_list' %}?status=PLANNING" class="d-block text-decoration-none detail-subcard py-2">
+                            <div class="text-muted" style="font-size: 0.7rem;">2. Planning</div>
+                            <div class="fw-bold fs-5 text-primary">{{ status_counts.PLANNING }}</div>
+                        </a>
+                    </div>
+                    <div class="col-6 col-sm-3 col-lg">
+                        <a href="{% url 'planner_list' %}?status=RECORDING" class="d-block text-decoration-none detail-subcard py-2">
+                            <div class="text-muted" style="font-size: 0.7rem;">3. Recording</div>
+                            <div class="fw-bold fs-5 text-warning">{{ status_counts.RECORDING }}</div>
+                        </a>
+                    </div>
+                    <div class="col-6 col-sm-3 col-lg">
+                        <a href="{% url 'planner_list' %}?status=EDITING" class="d-block text-decoration-none detail-subcard py-2">
+                            <div class="text-muted" style="font-size: 0.7rem;">4. Editing</div>
+                            <div class="fw-bold fs-5 text-info">{{ status_counts.EDITING }}</div>
+                        </a>
+                    </div>
+                    <div class="col-6 col-sm-3 col-lg">
+                        <a href="{% url 'planner_list' %}?status=READY" class="d-block text-decoration-none detail-subcard py-2">
+                            <div class="text-muted" style="font-size: 0.7rem;">5. Ready</div>
+                            <div class="fw-bold fs-5 text-secondary">{{ status_counts.READY }}</div>
+                        </a>
+                    </div>
+                    <div class="col-6 col-sm-3 col-lg">
+                        <a href="{% url 'planner_list' %}?status=SCHEDULED" class="d-block text-decoration-none detail-subcard py-2">
+                            <div class="text-muted" style="font-size: 0.7rem;">6. Scheduled</div>
+                            <div class="fw-bold fs-5 text-danger">{{ status_counts.SCHEDULED }}</div>
+                        </a>
+                    </div>
+                    <div class="col-6 col-sm-3 col-lg">
+                        <a href="{% url 'planner_list' %}?status=PUBLISHED" class="d-block text-decoration-none detail-subcard py-2">
+                            <div class="text-muted" style="font-size: 0.7rem;">7. Published</div>
+                            <div class="fw-bold fs-5 text-success">{{ status_counts.PUBLISHED }}</div>
+                        </a>
+                    </div>
                 </div>
-                <div class="col-sm-3">
-                    <button type="submit" class="btn btn-dark btn-sm w-100">Save Manual Snapshot</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
+            </div>
 
-<div class="row g-3 mb-4">
-    <div class="col-md-4">
-        <div class="card shadow-sm border-0 rounded-3 h-100">
-            <div class="card-body p-3 d-flex align-items-center">
-                <div class="rounded-3 p-3 bg-danger-subtle text-danger me-3 fs-3">
-                    <i class="bi bi-people-fill"></i>
-                </div>
-                <div>
-                    <div class="text-muted small fw-semibold">Subscribers</div>
-                    <h3 class="fw-bold mb-0">
-                        {% if latest_stat %}{{ latest_stat.subscriber_count }}{% else %}--{% endif %}
-                    </h3>
-                    <div class="text-muted" style="font-size: 0.75rem;">YouTube Data API v3 sync</div>
-                </div>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-4">
-        <div class="card shadow-sm border-0 rounded-3 h-100">
-            <div class="card-body p-3 d-flex align-items-center">
-                <div class="rounded-3 p-3 bg-primary-subtle text-primary me-3 fs-3">
-                    <i class="bi bi-play-btn-fill"></i>
-                </div>
-                <div>
-                    <div class="text-muted small fw-semibold">Total Videos</div>
-                    <h3 class="fw-bold mb-0">
-                        {% if latest_stat %}{{ latest_stat.video_count }}{% else %}--{% endif %}
-                    </h3>
-                    <div class="text-muted" style="font-size: 0.75rem;">Public uploads &amp; Shorts</div>
-                </div>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-4">
-        <div class="card shadow-sm border-0 rounded-3 h-100">
-            <div class="card-body p-3 d-flex align-items-center">
-                <div class="rounded-3 p-3 bg-success-subtle text-success me-3 fs-3">
-                    <i class="bi bi-eye-fill"></i>
-                </div>
-                <div>
-                    <div class="text-muted small fw-semibold">Total Views</div>
-                    <h3 class="fw-bold mb-0">
-                        {% if latest_stat %}{{ latest_stat.view_count }}{% else %}--{% endif %}
-                    </h3>
-                    <div class="text-muted" style="font-size: 0.75rem;">Channel lifetime views</div>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-{% if stat_history %}
-<div class="card shadow-sm border-0 rounded-3 mb-4">
-    <div class="card-header bg-white py-3 border-0 d-flex justify-content-between align-items-center">
-        <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-graph-up-arrow text-danger me-2"></i>Recent Channel Stats Snapshots</h6>
-        <span class="badge bg-light text-secondary border">Latest {{ stat_history|length }} records</span>
-    </div>
-    <div class="card-body p-0">
-        <div class="table-responsive">
-            <table class="table table-sm table-hover align-middle mb-0 small">
-                <thead class="table-light text-secondary">
-                    <tr>
-                        <th class="ps-4">Recorded At</th>
-                        <th>Subscribers</th>
-                        <th>Videos</th>
-                        <th>Total Views</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for stat in stat_history %}
-                        <tr>
-                            <td class="ps-4">{{ stat.recorded_at|date:"M d, Y g:i A" }}</td>
-                            <td class="fw-semibold">{{ stat.subscriber_count }}</td>
-                            <td>{{ stat.video_count }}</td>
-                            <td>{{ stat.view_count }}</td>
-                        </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </div>
-</div>
-{% endif %}
-
-<!-- 7-Stage Production Pipeline Status -->
-<div class="card shadow-sm border-0 rounded-3 mb-4">
-    <div class="card-header bg-white py-3 border-0 d-flex justify-content-between align-items-center">
-        <h5 class="fw-bold mb-0 text-dark">
-            <i class="bi bi-kanban text-danger me-2"></i>Content Production Pipeline
-        </h5>
-        <span class="badge bg-light text-dark border">{{ total_items }} Total Items</span>
-    </div>
-    <div class="card-body p-3 pt-0">
-        <div class="row g-2 text-center">
-            <div class="col-6 col-md-3 col-lg">
-                <a href="{% url 'planner_list' %}?status=IDEA" class="text-decoration-none d-block p-2 border rounded-3 bg-light">
-                    <div class="text-secondary small fw-semibold">1. Idea</div>
-                    <div class="fs-4 fw-bold text-dark">{{ status_counts.IDEA }}</div>
-                </a>
-            </div>
-            <div class="col-6 col-md-3 col-lg">
-                <a href="{% url 'planner_list' %}?status=PLANNING" class="text-decoration-none d-block p-2 border rounded-3 bg-light">
-                    <div class="text-secondary small fw-semibold">2. Planning</div>
-                    <div class="fs-4 fw-bold text-primary">{{ status_counts.PLANNING }}</div>
-                </a>
-            </div>
-            <div class="col-6 col-md-3 col-lg">
-                <a href="{% url 'planner_list' %}?status=RECORDING" class="text-decoration-none d-block p-2 border rounded-3 bg-light">
-                    <div class="text-secondary small fw-semibold">3. Recording</div>
-                    <div class="fs-4 fw-bold text-warning">{{ status_counts.RECORDING }}</div>
-                </a>
-            </div>
-            <div class="col-6 col-md-3 col-lg">
-                <a href="{% url 'planner_list' %}?status=EDITING" class="text-decoration-none d-block p-2 border rounded-3 bg-light">
-                    <div class="text-secondary small fw-semibold">4. Editing</div>
-                    <div class="fs-4 fw-bold text-info">{{ status_counts.EDITING }}</div>
-                </a>
-            </div>
-            <div class="col-6 col-md-3 col-lg">
-                <a href="{% url 'planner_list' %}?status=READY" class="text-decoration-none d-block p-2 border rounded-3 bg-light">
-                    <div class="text-secondary small fw-semibold">5. Ready</div>
-                    <div class="fs-4 fw-bold text-secondary">{{ status_counts.READY }}</div>
-                </a>
-            </div>
-            <div class="col-6 col-md-3 col-lg">
-                <a href="{% url 'planner_list' %}?status=SCHEDULED" class="text-decoration-none d-block p-2 border rounded-3 bg-light">
-                    <div class="text-secondary small fw-semibold">6. Scheduled</div>
-                    <div class="fs-4 fw-bold text-primary">{{ status_counts.SCHEDULED }}</div>
-                </a>
-            </div>
-            <div class="col-6 col-md-3 col-lg">
-                <a href="{% url 'planner_list' %}?status=PUBLISHED" class="text-decoration-none d-block p-2 border rounded-3 bg-light">
-                    <div class="text-secondary small fw-semibold">7. Published</div>
-                    <div class="fs-4 fw-bold text-success">{{ status_counts.PUBLISHED }}</div>
-                </a>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Recent Planned Videos -->
-<div class="card shadow-sm border-0 rounded-3 mb-4">
-    <div class="card-header bg-white py-3 border-0 d-flex justify-content-between align-items-center">
-        <h5 class="fw-bold mb-0 text-dark">
-            <i class="bi bi-list-task text-danger me-2"></i>Recent Planned Videos
-        </h5>
-        <a href="{% url 'planner_list' %}" class="btn btn-outline-danger btn-sm">View All</a>
-    </div>
-    <div class="card-body p-0">
-        {% if recent_items %}
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light small text-uppercase text-secondary">
-                        <tr>
-                            <th class="ps-4">Title</th>
-                            <th>Niche</th>
-                            <th>Stage</th>
-                            <th>Target Date</th>
-                            <th class="text-end pe-4">Action</th>
-                        </tr>
-                    </thead>
-                    <tbody class="small">
-                        {% for item in recent_items %}
+            {% if recent_items %}
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 small">
+                        <thead class="table-light text-uppercase">
                             <tr>
-                                <td class="ps-4 fw-semibold">{{ item.title }}</td>
-                                <td>{{ item.niche|default:"--" }}</td>
-                                <td><span class="badge bg-secondary">{{ item.get_status_display }}</span></td>
-                                <td>{% if item.target_date %}{{ item.target_date|date:"M d, Y" }}{% else %}--{% endif %}</td>
-                                <td class="text-end pe-4">
-                                    <a href="{% url 'planner_detail' item.pk %}" class="btn btn-outline-dark btn-sm">Open</a>
-                                </td>
+                                <th class="ps-4">Video Title</th>
+                                <th>Niche</th>
+                                <th>Stage</th>
+                                <th>Date</th>
+                                <th class="text-end pe-4">Action</th>
                             </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in recent_items %}
+                                <tr>
+                                    <td class="ps-4 fw-semibold">{{ item.title }}</td>
+                                    <td class="text-muted">{{ item.niche|default:"--" }}</td>
+                                    <td><span class="badge bg-light text-dark border">{{ item.get_status_display }}</span></td>
+                                    <td class="text-muted">{% if item.target_date %}{{ item.target_date|date:"M d, Y" }}{% else %}--{% endif %}</td>
+                                    <td class="text-end pe-4">
+                                        <a href="{% url 'planner_detail' item.pk %}" class="btn btn-outline-secondary btn-sm">Open</a>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="p-4 text-center text-muted small border-top">
+                    No videos planned yet. <a href="{% url 'planner_create' %}" class="text-danger fw-semibold text-decoration-none">Create your first video idea</a>.
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="col-xl-4">
+
+        <div class="card mb-3">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0">Workspace Summary</h6>
+                <a href="{% url 'upload_schedule' %}" class="text-danger text-decoration-none small fw-semibold">Calendar &rarr;</a>
+            </div>
+            <div class="card-body d-flex flex-column gap-2">
+
+                <div class="detail-subcard is-accent">
+                    <div class="text-muted" style="font-size: 0.72rem;">Active Channel</div>
+                    <div class="fw-bold small">{{ user.channel_name|default:"Not named yet" }}</div>
+                    <div class="text-muted" style="font-size: 0.75rem;">{{ user.channel_id|default:"No YouTube handle linked" }}</div>
+                </div>
+
+                <div class="detail-subcard">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="fw-semibold small">This Week</span>
+                        <span class="text-muted" style="font-size: 0.72rem;">{{ week_month_label }}</span>
+                    </div>
+                    <div class="row g-1">
+                        {% for day in week_strip %}
+                            <div class="col">
+                                <a href="{% url 'upload_schedule' %}" class="d-block text-decoration-none text-dark week-day-pill {% if day.is_today %}is-today{% endif %}">
+                                    <div class="text-muted" style="font-size: 0.64rem;">{{ day.day_short }}</div>
+                                    <div class="fw-bold small">{{ day.day_num }}</div>
+                                    {% if day.has_video %}
+                                        <div><i class="bi bi-circle-fill" style="font-size: 0.35rem;"></i></div>
+                                    {% endif %}
+                                </a>
+                            </div>
                         {% endfor %}
-                    </tbody>
-                </table>
+                    </div>
+                </div>
+
+                <div class="detail-subcard">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="fw-semibold small">Creator Goals</span>
+                        <a href="{% url 'goals_list' %}" class="text-danger text-decoration-none" style="font-size: 0.72rem;">Manage</a>
+                    </div>
+                    {% if active_goals %}
+                        {% for goal in active_goals %}
+                            <div class="mb-2">
+                                <div class="d-flex justify-content-between" style="font-size: 0.76rem;">
+                                    <span class="fw-semibold text-truncate me-2">{{ goal.title }}</span>
+                                    <span class="text-muted">{{ goal.current_value }}/{{ goal.target_value }}</span>
+                                </div>
+                                <div class="progress mt-1" style="height: 5px;">
+                                    <div class="progress-bar bg-danger" style="width: {{ goal.progress_percent }}%;"></div>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="text-muted small">No active goals. <a href="{% url 'goal_create' %}" class="text-danger text-decoration-none fw-semibold">Set one</a>.</div>
+                    {% endif %}
+                </div>
+
+                <div class="detail-subcard">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="fw-semibold small">Reminders &amp; Alerts</span>
+                        <span class="badge bg-danger">{{ total_alerts }}</span>
+                    </div>
+                    {% if overdue_tasks %}
+                        <div class="text-danger small mb-1"><i class="bi bi-exclamation-triangle-fill me-1"></i>{{ overdue_tasks|length }} overdue task(s)</div>
+                    {% endif %}
+                    {% if upcoming_uploads %}
+                        <div class="text-muted small">{{ upcoming_uploads|length }} upload(s) due in next 7 days</div>
+                    {% else %}
+                        <div class="text-muted small">All caught up on upcoming deadlines.</div>
+                    {% endif %}
+                    <a href="{% url 'reminders_list' %}" class="small text-danger fw-semibold text-decoration-none">Open Reminders &rarr;</a>
+                </div>
             </div>
-        {% else %}
-            <div class="p-4 text-center text-muted small">
-                No videos planned yet. <a href="{% url 'planner_create' %}" class="text-danger fw-semibold text-decoration-none">Create your first video idea</a>.
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-2 small">
+                    <span class="text-muted">Weekly Streak</span>
+                    <span class="fw-bold">{{ consistency_streak }} week(s)</span>
+                </div>
+                <div class="d-flex justify-content-between align-items-center mb-2 small">
+                    <span class="text-muted">Goal Completion</span>
+                    <span class="fw-bold">{{ goal_completion_rate }}% ({{ completed_goals }}/{{ total_goals }})</span>
+                </div>
+                <div class="d-flex justify-content-between align-items-center pb-3 mb-3 border-bottom small">
+                    <span class="text-muted">Milestones Unlocked</span>
+                    <span class="fw-bold text-success">{{ milestones_unlocked }} / {{ total_milestones }}</span>
+                </div>
+
+                {% if latest_growth_rec %}
+                    <div class="detail-subcard mb-3">
+                        <div class="text-danger fw-semibold" style="font-size: 0.72rem;">Latest AI Growth Plan</div>
+                        <div class="small text-muted mt-1">{{ latest_growth_rec.result_payload.summary|truncatechars:120 }}</div>
+                        <a href="{% url 'ai_evaluation_detail' latest_growth_rec.pk %}" class="small text-danger fw-semibold text-decoration-none">Read full plan &rarr;</a>
+                    </div>
+                {% endif %}
+
+                <div class="d-grid gap-2">
+                    <a href="{% url 'ai_growth' %}" class="btn btn-danger">
+                        Generate AI Growth Plan <i class="bi bi-arrow-right ms-1"></i>
+                    </a>
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <a href="{% url 'ai_title' %}" class="btn btn-outline-secondary btn-sm w-100">Title Eval</a>
+                        </div>
+                        <div class="col-6">
+                            <a href="{% url 'ai_ideas' %}" class="btn btn-outline-secondary btn-sm w-100">Idea Gen</a>
+                        </div>
+                    </div>
+                </div>
             </div>
-        {% endif %}
+        </div>
     </div>
 </div>
 
-<!-- Strategy & AI Tools Preview (Sprints 3-5) -->
-<h5 class="fw-bold mb-3 text-dark"><i class="bi bi-stars text-warning me-2"></i>Upcoming AI Strategy Features</h5>
-<div class="row g-3 mb-4">
-    <div class="col-md-3">
-        <div class="card shadow-sm border-0 rounded-3 h-100">
-            <div class="card-body p-3">
-                <div class="d-flex align-items-center mb-2">
-                    <i class="bi bi-bullseye text-danger fs-4 me-2"></i>
-                    <h6 class="fw-bold mb-0">Niche Evaluation</h6>
-                </div>
-                <p class="text-muted small mb-0">Assess audience viability and competition factors (Sprint 3).</p>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-3">
-        <div class="card shadow-sm border-0 rounded-3 h-100">
-            <div class="card-body p-3">
-                <div class="d-flex align-items-center mb-2">
-                    <i class="bi bi-type-h1 text-primary fs-4 me-2"></i>
-                    <h6 class="fw-bold mb-0">Title Analyzer</h6>
-                </div>
-                <p class="text-muted small mb-0">Optimize video titles for click-through rate & clarity (Sprint 4).</p>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-3">
-        <div class="card shadow-sm border-0 rounded-3 h-100">
-            <div class="card-body p-3">
-                <div class="d-flex align-items-center mb-2">
-                    <i class="bi bi-image text-success fs-4 me-2"></i>
-                    <h6 class="fw-bold mb-0">Thumbnail Check</h6>
-                </div>
-                <p class="text-muted small mb-0">AI feedback on contrast, readability, and visual appeal (Sprint 4).</p>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-3">
-        <div class="card shadow-sm border-0 rounded-3 h-100">
-            <div class="card-body p-3">
-                <div class="d-flex align-items-center mb-2">
-                    <i class="bi bi-lightbulb text-warning fs-4 me-2"></i>
-                    <h6 class="fw-bold mb-0">Idea Generator</h6>
-                </div>
-                <p class="text-muted small mb-0">Generate fresh topic formats for your niche (Sprint 5).</p>
-            </div>
-        </div>
-    </div>
-</div>
+{{ channel_growth_data|json_script:"channel-growth-data" }}
+{{ status_chart_data|json_script:"status-chart-data" }}
+{{ monthly_uploads_data|json_script:"monthly-uploads-data" }}
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+    (function () {
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        const tickColor = isDark ? '#94a3b8' : '#717684';
+        const gridColor = isDark ? 'rgba(255, 255, 255, 0.07)' : 'rgba(17, 19, 24, 0.07)';
+
+        function formatCompact(val) {
+            if (val >= 1000000) return (val / 1000000).toFixed(1) + 'M';
+            if (val >= 1000) return (val / 1000).toFixed(1) + 'K';
+            return val;
+        }
+
+        const growthEl = document.getElementById('channelGrowthChart');
+        if (growthEl) {
+            const ctx = growthEl.getContext('2d');
+            const redGrad = ctx.createLinearGradient(0, 0, 0, 120);
+            redGrad.addColorStop(0, 'rgba(225, 29, 72, 0.34)');
+            redGrad.addColorStop(1, 'rgba(225, 29, 72, 0.0)');
+
+            const growthData = JSON.parse(document.getElementById('channel-growth-data').textContent);
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: growthData.labels,
+                    datasets: [
+                        {
+                            label: 'Subscribers',
+                            data: growthData.subscribers,
+                            borderColor: '#f43f5e',
+                            backgroundColor: redGrad,
+                            borderWidth: 2.5,
+                            tension: 0.4,
+                            fill: true,
+                            pointRadius: 0,
+                            pointHoverRadius: 5,
+                            pointHoverBackgroundColor: '#f43f5e',
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: isDark ? '#18181f' : '#111318',
+                            padding: 8,
+                            cornerRadius: 8,
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            border: { display: false },
+                            ticks: { color: tickColor, font: { size: 10 }, maxTicksLimit: 4 }
+                        },
+                        y: {
+                            beginAtZero: false,
+                            border: { display: false, dash: [4, 4] },
+                            grid: { color: gridColor, tickLength: 0 },
+                            ticks: { color: tickColor, font: { size: 10 }, maxTicksLimit: 4, callback: formatCompact }
+                        }
+                    }
+                }
+            });
+        }
+
+        const statusEl = document.getElementById('videosPerStatusChart');
+        if (statusEl) {
+            const statusData = JSON.parse(document.getElementById('status-chart-data').textContent);
+            new Chart(statusEl, {
+                type: 'doughnut',
+                data: {
+                    labels: statusData.labels,
+                    datasets: [{
+                        label: 'Videos',
+                        data: statusData.values,
+                        backgroundColor: ['#f59e0b', '#0ea5e9', '#38bdf8', '#6366f1', '#8b5cf6', '#e11d48', '#10b981'],
+                        borderWidth: 0,
+                        hoverOffset: 4,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '76%',
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: isDark ? '#18181f' : '#111318',
+                            padding: 8,
+                            cornerRadius: 8,
+                        }
+                    }
+                }
+            });
+        }
+
+        const uploadsEl = document.getElementById('monthlyUploadsChart');
+        if (uploadsEl) {
+            const uploadsData = JSON.parse(document.getElementById('monthly-uploads-data').textContent);
+            const shortLabels = uploadsData.labels.map(function (lbl) { return lbl.split(' ')[0]; });
+            new Chart(uploadsEl, {
+                type: 'bar',
+                data: {
+                    labels: shortLabels,
+                    datasets: [{
+                        label: 'Published',
+                        data: uploadsData.values,
+                        backgroundColor: '#0ea5e9',
+                        hoverBackgroundColor: '#e11d48',
+                        borderRadius: 999,
+                        borderSkipped: false,
+                        barThickness: 10,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: isDark ? '#18181f' : '#111318',
+                            padding: 8,
+                            cornerRadius: 8,
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            border: { display: false },
+                            ticks: { color: tickColor, font: { size: 10 } }
+                        },
+                        y: {
+                            display: false,
+                            beginAtZero: true,
+                            ticks: { stepSize: 1 }
+                        }
+                    }
+                }
+            });
+        }
+    })();
+</script>
 {% endblock %}

@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+
+{% block title %}Progress Tracking - PulzTube{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+    <div>
+        <h2 class="fw-bold mb-1"><i class="bi bi-bar-chart-line-fill text-danger me-2"></i>Progress Tracking &amp; Milestones</h2>
+        <p class="text-muted small mb-0">Monitor your published output over time, weekly consistency streaks, goal completion, and creator milestones.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'goals_list' %}" class="btn btn-outline-primary btn-sm"><i class="bi bi-flag me-1"></i>Manage Goals</a>
+        <a href="{% url 'creator_dashboard' %}" class="btn btn-outline-dark btn-sm"><i class="bi bi-speedometer2 me-1"></i>Dashboard</a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="card shadow-sm border-0 rounded-3 p-3 text-center h-100">
+            <div class="text-muted small">Published Videos</div>
+            <div class="fs-2 fw-bold text-success">{{ published_count }}</div>
+            <div class="text-muted" style="font-size: 0.75rem;">Out of {{ total_items }} planned</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card shadow-sm border-0 rounded-3 p-3 text-center h-100">
+            <div class="text-muted small">Consistency Streak</div>
+            <div class="fs-2 fw-bold text-danger">{{ consistency_streak }}</div>
+            <div class="text-muted" style="font-size: 0.75rem;">Consecutive week(s)</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card shadow-sm border-0 rounded-3 p-3 text-center h-100">
+            <div class="text-muted small">Goal Completion</div>
+            <div class="fs-2 fw-bold text-primary">{{ goal_completion_rate }}%</div>
+            <div class="text-muted" style="font-size: 0.75rem;">{{ completed_goals }} / {{ total_goals }} goals</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card shadow-sm border-0 rounded-3 p-3 text-center h-100">
+            <div class="text-muted small">Milestones Unlocked</div>
+            <div class="fs-2 fw-bold text-warning">{{ milestones_unlocked }} / {{ total_milestones }}</div>
+            <div class="text-muted" style="font-size: 0.75rem;">Creator badges</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-lg-6">
+        <div class="card shadow-sm border-0 rounded-3 h-100">
+            <div class="card-header bg-white py-3 border-0">
+                <h6 class="fw-bold mb-0"><i class="bi bi-bar-chart-fill text-danger me-2"></i>Published Videos per Month</h6>
+            </div>
+            <div class="card-body pt-0">
+                <canvas id="progressUploadsChart" height="180"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card shadow-sm border-0 rounded-3 h-100">
+            <div class="card-header bg-white py-3 border-0">
+                <h6 class="fw-bold mb-0"><i class="bi bi-graph-up-arrow text-primary me-2"></i>Channel Subscriber Growth</h6>
+            </div>
+            <div class="card-body pt-0">
+                {% if has_channel_growth %}
+                    <canvas id="progressGrowthChart" height="180"></canvas>
+                {% else %}
+                    <div class="text-center text-muted small py-5">
+                        Sync your YouTube channel stats on the <a href="{% url 'creator_dashboard' %}" class="text-danger">Dashboard</a> to track subscriber growth over time.
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm border-0 rounded-3 mb-4">
+    <div class="card-header bg-white py-3 border-0">
+        <h5 class="fw-bold mb-0"><i class="bi bi-trophy-fill text-warning me-2"></i>Creator Milestones</h5>
+    </div>
+    <div class="card-body pt-0">
+        <div class="row g-3">
+            {% for m in milestones %}
+                <div class="col-md-4">
+                    <div class="p-3 rounded-3 border h-100 {% if m.unlocked %}bg-success-subtle border-success{% else %}bg-light text-muted{% endif %}">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <i class="bi {{ m.icon }} fs-4 {% if m.unlocked %}text-success{% else %}text-secondary{% endif %}"></i>
+                            {% if m.unlocked %}
+                                <span class="badge bg-success">Unlocked</span>
+                            {% else %}
+                                <span class="badge bg-secondary">Locked</span>
+                            {% endif %}
+                        </div>
+                        <h6 class="fw-bold mb-1">{{ m.title }}</h6>
+                        <p class="small mb-0">{{ m.description }}</p>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+{{ monthly_uploads_data|json_script:"progress-uploads-data" }}
+{{ channel_growth_data|json_script:"progress-growth-data" }}
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+    (function () {
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        const tickColor = isDark ? '#94a3b8' : '#717684';
+        const gridColor = isDark ? 'rgba(255, 255, 255, 0.07)' : 'rgba(17, 19, 24, 0.07)';
+
+        function formatCompact(val) {
+            if (val >= 1000000) return (val / 1000000).toFixed(1) + 'M';
+            if (val >= 1000) return (val / 1000).toFixed(1) + 'K';
+            return val;
+        }
+
+        const upEl = document.getElementById('progressUploadsChart');
+        if (upEl) {
+            const upData = JSON.parse(document.getElementById('progress-uploads-data').textContent);
+            new Chart(upEl, {
+                type: 'bar',
+                data: {
+                    labels: upData.labels,
+                    datasets: [{
+                        label: 'Published Videos',
+                        data: upData.values,
+                        backgroundColor: '#0ea5e9',
+                        hoverBackgroundColor: '#e11d48',
+                        borderRadius: 999,
+                        borderSkipped: false,
+                        barThickness: 14,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { display: false }, border: { display: false }, ticks: { color: tickColor } },
+                        y: { beginAtZero: true, border: { display: false }, grid: { color: gridColor }, ticks: { stepSize: 1, color: tickColor } }
+                    }
+                }
+            });
+        }
+
+        const grEl = document.getElementById('progressGrowthChart');
+        if (grEl) {
+            const ctx = grEl.getContext('2d');
+            const grad = ctx.createLinearGradient(0, 0, 0, 220);
+            grad.addColorStop(0, 'rgba(16, 185, 129, 0.34)');
+            grad.addColorStop(1, 'rgba(16, 185, 129, 0.0)');
+
+            const grData = JSON.parse(document.getElementById('progress-growth-data').textContent);
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: grData.labels,
+                    datasets: [{
+                        label: 'Subscribers',
+                        data: grData.subscribers,
+                        borderColor: '#10b981',
+                        backgroundColor: grad,
+                        borderWidth: 2.5,
+                        tension: 0.4,
+                        fill: true,
+                        pointRadius: 0,
+                        pointHoverRadius: 5,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { display: false }, border: { display: false }, ticks: { color: tickColor } },
+                        y: { beginAtZero: false, border: { display: false }, grid: { color: gridColor }, ticks: { color: tickColor, callback: formatCompact } }
+                    }
+                }
+            });
+        }
+    })();
+</script>
+{% endblock %}

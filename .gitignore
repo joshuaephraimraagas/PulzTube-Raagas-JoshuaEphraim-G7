@@ -33,6 +33,7 @@ wheels/
 
 # Media uploads
 media/
+backups/
 
 # IDE & OS
 .vscode/

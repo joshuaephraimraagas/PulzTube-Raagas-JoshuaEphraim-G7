@@ -1,20 +1,24 @@
 import re
 from django import forms
-from django.contrib.auth.forms import UserCreationForm, AuthenticationForm, PasswordChangeForm
+from django.contrib.auth.forms import (
+    UserCreationForm,
+    AuthenticationForm,
+    PasswordChangeForm,
+    PasswordResetForm,
+    SetPasswordForm,
+)
 from django.core.exceptions import ValidationError
 from .models import CustomUser
 
 PHONE_PATTERN = re.compile(r'^[+\d][\d\s\-()]{6,19}$')
 CHANNEL_HANDLE_OR_ID_PATTERN = re.compile(r'^(@[A-Za-z0-9._-]{2,99}|UC[A-Za-z0-9_-]{18,98})$')
-MAX_PROFILE_PHOTO_BYTES = 5 * 1024 * 1024  # 5 MB
-
+MAX_PROFILE_PHOTO_BYTES = 5 * 1024 * 1024
 
 def _clean_required_person_name(value, label):
     cleaned = (value or '').strip()
     if not cleaned:
         raise ValidationError(f"{label} is required.")
     return cleaned
-
 
 def _clean_optional_phone(value):
     cleaned = (value or '').strip()
@@ -67,7 +71,6 @@ class CustomUserRegistrationForm(UserCreationForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        # Apply Bootstrap styling to username and password fields
         for field_name in ['username', 'password1', 'password2']:
             if field_name in self.fields:
                 self.fields[field_name].widget.attrs.update({'class': 'form-control'})
@@ -94,7 +97,6 @@ class CustomUserRegistrationForm(UserCreationForm):
         if CustomUser.objects.filter(email__iexact=email).exists():
             raise ValidationError("An account with this email address already exists.")
         return email
-
 
 class UserProfileUpdateForm(forms.ModelForm):
     class Meta:
@@ -162,11 +164,9 @@ class UserProfileUpdateForm(forms.ModelForm):
         email = self.cleaned_data.get('email', '').strip().lower()
         if not email:
             raise ValidationError("Email address is required.")
-        # Ensure email is unique among all other users
         if CustomUser.objects.filter(email__iexact=email).exclude(pk=self.instance.pk).exists():
             raise ValidationError("An account with this email address already exists.")
         return email
-
 
 class CustomLoginForm(AuthenticationForm):
     def __init__(self, *args, **kwargs):
@@ -179,7 +179,6 @@ class CustomLoginForm(AuthenticationForm):
             'class': 'form-control',
             'placeholder': 'Enter your password'
         })
-
 
 class CustomPasswordChangeForm(PasswordChangeForm):
     def __init__(self, *args, **kwargs):
@@ -195,7 +194,6 @@ class CustomPasswordChangeForm(PasswordChangeForm):
                     'class': 'form-control',
                     'placeholder': placeholder,
                 })
-
 
 class AccountDeleteConfirmForm(forms.Form):
     password = forms.CharField(
@@ -216,3 +214,23 @@ class AccountDeleteConfirmForm(forms.Form):
         if not self.user.check_password(password):
             raise ValidationError("Incorrect password. Account deletion cancelled.")
         return password
+
+class CustomPasswordResetForm(PasswordResetForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['email'].widget.attrs.update({
+            'class': 'form-control',
+            'placeholder': 'Enter your registered email address',
+        })
+
+class CustomSetPasswordForm(SetPasswordForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['new_password1'].widget.attrs.update({
+            'class': 'form-control',
+            'placeholder': 'Enter your new password',
+        })
+        self.fields['new_password2'].widget.attrs.update({
+            'class': 'form-control',
+            'placeholder': 'Confirm your new password',
+        })

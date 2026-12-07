@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}Delete Saved AI Result - PulzTube{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center my-4">
+    <div class="col-md-7 col-lg-6">
+        <div class="card shadow-sm border-0 rounded-3">
+            <div class="card-body p-4 text-center">
+                <i class="bi bi-exclamation-triangle-fill text-danger display-4"></i>
+                <h4 class="fw-bold mt-3">Delete Saved AI Result?</h4>
+                <p class="text-muted small mb-3">
+                    Are you sure you want to permanently delete
+                    <strong class="text-dark">"{{ evaluation.title }}"</strong>
+                    ({{ evaluation.get_evaluation_type_display }}) from your Content History?
+                </p>
+                <form method="post" class="d-flex justify-content-center gap-2 mt-4">
+                    {% csrf_token %}
+                    <a href="{% url 'ai_evaluation_detail' evaluation.pk %}" class="btn btn-outline-secondary px-4">Cancel</a>
+                    <button type="submit" class="btn btn-danger px-4 fw-semibold">
+                        <i class="bi bi-trash me-1"></i>Yes, Delete
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

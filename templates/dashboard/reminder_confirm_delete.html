@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% block title %}Delete Reminder - PulzTube{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center my-4">
+    <div class="col-md-6">
+        <div class="card shadow-sm border-0 rounded-3">
+            <div class="card-body p-4 text-center">
+                <i class="bi bi-exclamation-triangle-fill text-danger display-4"></i>
+                <h4 class="fw-bold mt-3">Delete Reminder?</h4>
+                <p class="text-muted small">Remove <strong class="text-dark">"{{ reminder.title }}"</strong> (Due {{ reminder.due_date|date:"M d, Y" }})?</p>
+                <form method="post" class="d-flex justify-content-center gap-2 mt-4">
+                    {% csrf_token %}
+                    <a href="{% url 'reminders_list' %}" class="btn btn-outline-secondary px-4">Cancel</a>
+                    <button type="submit" class="btn btn-danger px-4">Yes, Delete</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

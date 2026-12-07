@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+
+{% block title %}AI Strategy Tools - PulzTube{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+    <div>
+        <h2 class="fw-bold mb-1"><i class="bi bi-stars text-warning me-2"></i>AI Strategy &amp; Evaluation Tools</h2>
+        <p class="text-muted small mb-0">Powered by Groq AI with built-in rule-based fallback so you always get clear, actionable creator guidance.</p>
+    </div>
+    <a href="{% url 'content_history' %}" class="btn btn-outline-dark btn-sm">
+        <i class="bi bi-clock-history me-1"></i>Saved AI History
+    </a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-6 col-lg-4">
+        <div class="card shadow-sm border-0 rounded-3 h-100">
+            <div class="card-body p-4 d-flex flex-column">
+                <div class="d-flex align-items-center mb-2">
+                    <i class="bi bi-bullseye text-danger fs-3 me-2"></i>
+                    <h5 class="fw-bold mb-0">Niche Evaluation</h5>
+                </div>
+                <p class="text-muted small flex-grow-1">Evaluate competition level, audience potential, consistency needs, and sub-niche opportunities.</p>
+                <a href="{% url 'ai_niche' %}" class="btn btn-outline-danger btn-sm">Open Tool</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6 col-lg-4">
+        <div class="card shadow-sm border-0 rounded-3 h-100">
+            <div class="card-body p-4 d-flex flex-column">
+                <div class="d-flex align-items-center mb-2">
+                    <i class="bi bi-file-earmark-check text-info fs-3 me-2"></i>
+                    <h5 class="fw-bold mb-0">Content Evaluation</h5>
+                </div>
+                <p class="text-muted small flex-grow-1">Review your full video package — title, description, thumbnail concept, and keywords — in one report.</p>
+                <a href="{% url 'ai_content' %}" class="btn btn-outline-dark btn-sm">Open Tool</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6 col-lg-4">
+        <div class="card shadow-sm border-0 rounded-3 h-100">
+            <div class="card-body p-4 d-flex flex-column">
+                <div class="d-flex align-items-center mb-2">
+                    <i class="bi bi-type-h1 text-primary fs-3 me-2"></i>
+                    <h5 class="fw-bold mb-0">Title Evaluation</h5>
+                </div>
+                <p class="text-muted small flex-grow-1">Score your video title for clarity and engagement, and get 5 stronger title alternatives.</p>
+                <a href="{% url 'ai_title' %}" class="btn btn-outline-primary btn-sm">Open Tool</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6 col-lg-4">
+        <div class="card shadow-sm border-0 rounded-3 h-100">
+            <div class="card-body p-4 d-flex flex-column">
+                <div class="d-flex align-items-center mb-2">
+                    <i class="bi bi-image text-success fs-3 me-2"></i>
+                    <h5 class="fw-bold mb-0">Thumbnail Evaluation</h5>
+                </div>
+                <p class="text-muted small flex-grow-1">Upload a draft thumbnail or describe your concept for readability, contrast, and 16:9 HD feedback.</p>
+                <a href="{% url 'ai_thumbnail' %}" class="btn btn-outline-success btn-sm">Open Tool</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6 col-lg-4">
+        <div class="card shadow-sm border-0 rounded-3 h-100">
+            <div class="card-body p-4 d-flex flex-column">
+                <div class="d-flex align-items-center mb-2">
+                    <i class="bi bi-tags text-warning fs-3 me-2"></i>
+                    <h5 class="fw-bold mb-0">Keywords &amp; Tags</h5>
+                </div>
+                <p class="text-muted small flex-grow-1">Get primary keywords, long-tail search phrases, and YouTube tags tailored to your topic.</p>
+                <a href="{% url 'ai_keywords' %}" class="btn btn-outline-dark btn-sm">Open Tool</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6 col-lg-4">
+        <div class="card shadow-sm border-0 rounded-3 h-100">
+            <div class="card-body p-4 d-flex flex-column">
+                <div class="d-flex align-items-center mb-2">
+                    <i class="bi bi-lightbulb text-warning fs-3 me-2"></i>
+                    <h5 class="fw-bold mb-0">Content Idea Generator</h5>
+                </div>
+                <p class="text-muted small flex-grow-1">Generate fresh topic ideas, formats, and hooks, and add favorites to your Content Planner in one click.</p>
+                <a href="{% url 'ai_ideas' %}" class="btn btn-outline-danger btn-sm">Open Tool</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-12">
+        <div class="card shadow-sm border-0 rounded-3 bg-dark text-white">
+            <div class="card-body p-4 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+                <div>
+                    <h5 class="fw-bold mb-1"><i class="bi bi-graph-up-arrow text-danger me-2"></i>Personalized Growth Recommendations</h5>
+                    <p class="text-secondary small mb-0">Synthesizes your public channel stats, active goals, 7-stage pipeline, and past evaluations into a weekly growth plan.</p>
+                </div>
+                <a href="{% url 'ai_growth' %}" class="btn btn-danger px-4 fw-semibold">Generate Growth Plan</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if recent_evaluations %}
+<div class="card shadow-sm border-0 rounded-3">
+    <div class="card-header bg-white py-3 border-0 d-flex justify-content-between align-items-center">
+        <h6 class="fw-bold mb-0">Recent Saved AI Results</h6>
+        <a href="{% url 'content_history' %}" class="btn btn-outline-secondary btn-sm">View All History</a>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+                <thead class="table-light text-secondary">
+                    <tr>
+                        <th class="ps-4">Type</th>
+                        <th>Title</th>
+                        <th>Score</th>
+                        <th>Date</th>
+                        <th class="text-end pe-4">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for ev in recent_evaluations %}
+                        <tr>
+                            <td class="ps-4"><span class="badge bg-secondary">{{ ev.get_evaluation_type_display }}</span></td>
+                            <td class="fw-semibold">{{ ev.title }}</td>
+                            <td>{% if ev.score is not None %}{{ ev.score }}/100{% else %}--{% endif %}</td>
+                            <td class="text-muted">{{ ev.created_at|date:"M d, Y g:i A" }}</td>
+                            <td class="text-end pe-4">
+                                <a href="{% url 'ai_evaluation_detail' ev.pk %}" class="btn btn-outline-dark btn-sm">View</a>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

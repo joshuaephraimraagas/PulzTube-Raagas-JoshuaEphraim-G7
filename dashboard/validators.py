@@ -1,12 +1,7 @@
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
-
 def validate_status_business_rules(status, target_date, valid_statuses):
-    """
-    Shared business-rule validation for ContentItem status and target_date.
-    Raises ValidationError with a field-specific dict when violated.
-    """
     today = timezone.localdate()
     errors = {}
 

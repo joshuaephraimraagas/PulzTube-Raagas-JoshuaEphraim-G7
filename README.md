@@ -15,7 +15,7 @@ PulzTube is a full-stack Django web application designed to help aspiring YouTub
 ## 2. Technology Stack
 * **Backend & Frontend:** Full-Stack Django (with Django Templates & Bootstrap 5)
 * **Database:** PostgreSQL / Supabase (configured via `.env` with local SQLite fallback for tests/offline dev)
-* **External Integration:** YouTube Data API v3 (public channel statistics retrieval with manual fallback)
+* **External Integration:** YouTube Data API v3 (public channel statistics retrieval with manual fallback) & Groq AI API (with automatic rate-limit handling and rule-based fallback)
 * **Authentication:** Custom User model (`accounts.CustomUser`) with Django built-in password hashing
 
 ---
@@ -51,6 +51,16 @@ PulzTube is a full-stack Django web application designed to help aspiring YouTub
   * Server-side validation on all forms (`CustomUserRegistrationForm`, `UserProfileUpdateForm`, `ContentItemForm`, `QuickStatusUpdateForm`, `YouTubeSyncForm`, `ChannelStatForm`), duplicate title+target-date guard, and custom `403`, `403_csrf`, `404`, and `500` templates controlled via `DEBUG` in `.env`.
 * **Security & Data Integrity:**
   * Client-side POST double-submit guard, POST-only state changes (including `/accounts/logout/`), `transaction.atomic()` around multi-step saves/deletes, model-level `MinLengthValidator`/`MinValueValidator` constraints, and database indexes on `ContentItem`.
+
+### Phase 4: Full WBS Completion (All 18 In-Scope Features)
+* **Creator Dashboard Charts & Live Widgets (`/creator/`):** Chart.js visualizations for **Channel Growth Over Time**, **Videos per Status**, and **Uploads per Month**, plus live widgets for **AI Recommendations**, **Upcoming Uploads / Overdue Alerts**, **Creator Goals**, and **Progress & Streaks**.
+* **AI Evaluation Tools, Idea Generator & Growth Recommendations (`/ai/`):**
+  * Powered by Groq AI (`GROQ_API_KEY`) with automatic HTTP 429 / offline rule-based fallback and Pillow image metrics for thumbnails.
+  * Covers **Niche Evaluation**, **Content Evaluation**, **Title Evaluation**, **Thumbnail Evaluation**, **Keyword & Tag Recommendations**, **Content Idea Generator** (with one-click add to Content Planner), and **Personalized Growth Recommendations** connected to goals and channel stats.
+* **Upload Schedule Manager (`/schedule/`):** Visual monthly content calendar with month navigation and quick-schedule form.
+* **Reminders & Notifications (`/reminders/`):** Live overdue task, upcoming upload (7-day), and unfinished content alerts plus custom creator reminders CRUD and navbar alert badge.
+* **Goal Setting, Progress Tracking & Content History (`/goals/`, `/progress/`, `/history/`):** Personal creator goals CRUD with auto-completion, consistency streaks & creator milestones, and unified searchable/filterable/sortable Content History with saved AI result deletion.
+* **Database Design & Regular Backups (`docs/DATABASE_DESIGN.md`, `python manage.py backup_data`):** Complete 3NF ERD, Data Dictionary, per-creator record isolation, and timestamped JSON backup command.
 
 ---
 

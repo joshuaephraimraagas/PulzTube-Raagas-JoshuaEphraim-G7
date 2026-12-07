@@ -12,6 +12,30 @@ from .views import (
     YouTubeStatsSyncView,
     ManualChannelStatCreateView,
 )
+from .feature_views import (
+    AIToolsHubView,
+    NicheEvaluationView,
+    ContentEvaluationView,
+    TitleEvaluationView,
+    ThumbnailEvaluationView,
+    KeywordRecommendationView,
+    ContentIdeaGeneratorView,
+    GrowthRecommendationView,
+    AIEvaluationDetailView,
+    AIEvaluationDeleteView,
+    SaveIdeaToPlannerView,
+    UploadScheduleView,
+    RemindersView,
+    ReminderToggleView,
+    ReminderDeleteView,
+    GoalListView,
+    GoalCreateView,
+    GoalUpdateView,
+    GoalProgressUpdateView,
+    GoalDeleteView,
+    ProgressTrackingView,
+    ContentHistoryView,
+)
 
 urlpatterns = [
     path('', RoleRedirectView.as_view(), name='role_redirect'),
@@ -19,10 +43,37 @@ urlpatterns = [
     path('creator/sync-stats/', YouTubeStatsSyncView.as_view(), name='youtube_sync_stats'),
     path('creator/manual-stats/', ManualChannelStatCreateView.as_view(), name='manual_channel_stats'),
     path('admin-panel/', AdminDashboardView.as_view(), name='admin_dashboard'),
+
     path('planner/', ContentPlannerListView.as_view(), name='planner_list'),
     path('planner/new/', ContentItemCreateView.as_view(), name='planner_create'),
     path('planner/<int:pk>/', ContentItemDetailView.as_view(), name='planner_detail'),
     path('planner/<int:pk>/edit/', ContentItemUpdateView.as_view(), name='planner_edit'),
     path('planner/<int:pk>/status/', ContentItemStatusUpdateView.as_view(), name='planner_status_update'),
     path('planner/<int:pk>/delete/', ContentItemDeleteView.as_view(), name='planner_delete'),
+
+    path('schedule/', UploadScheduleView.as_view(), name='upload_schedule'),
+
+    path('reminders/', RemindersView.as_view(), name='reminders_list'),
+    path('reminders/<int:pk>/toggle/', ReminderToggleView.as_view(), name='reminder_toggle'),
+    path('reminders/<int:pk>/delete/', ReminderDeleteView.as_view(), name='reminder_delete'),
+
+    path('ai/', AIToolsHubView.as_view(), name='ai_hub'),
+    path('ai/niche/', NicheEvaluationView.as_view(), name='ai_niche'),
+    path('ai/content/', ContentEvaluationView.as_view(), name='ai_content'),
+    path('ai/title/', TitleEvaluationView.as_view(), name='ai_title'),
+    path('ai/thumbnail/', ThumbnailEvaluationView.as_view(), name='ai_thumbnail'),
+    path('ai/keywords/', KeywordRecommendationView.as_view(), name='ai_keywords'),
+    path('ai/ideas/', ContentIdeaGeneratorView.as_view(), name='ai_ideas'),
+    path('ai/ideas/save-to-planner/', SaveIdeaToPlannerView.as_view(), name='ai_save_idea'),
+    path('ai/growth/', GrowthRecommendationView.as_view(), name='ai_growth'),
+    path('ai/results/<int:pk>/', AIEvaluationDetailView.as_view(), name='ai_evaluation_detail'),
+    path('ai/results/<int:pk>/delete/', AIEvaluationDeleteView.as_view(), name='ai_evaluation_delete'),
+
+    path('goals/', GoalListView.as_view(), name='goals_list'),
+    path('goals/new/', GoalCreateView.as_view(), name='goal_create'),
+    path('goals/<int:pk>/edit/', GoalUpdateView.as_view(), name='goal_edit'),
+    path('goals/<int:pk>/progress/', GoalProgressUpdateView.as_view(), name='goal_progress_update'),
+    path('goals/<int:pk>/delete/', GoalDeleteView.as_view(), name='goal_delete'),
+    path('progress/', ProgressTrackingView.as_view(), name='progress_tracking'),
+    path('history/', ContentHistoryView.as_view(), name='content_history'),
 ]

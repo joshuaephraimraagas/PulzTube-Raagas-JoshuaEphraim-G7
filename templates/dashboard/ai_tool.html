@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+
+{% block title %}{{ tool_title }} - PulzTube{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-4">
+    <div>
+        <h2 class="fw-bold mb-1"><i class="bi {{ tool_icon }} text-danger me-2"></i>{{ tool_title }}</h2>
+        <p class="text-muted small mb-0">{{ tool_subtitle }}</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'ai_hub' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-grid me-1"></i>All AI Tools</a>
+        <a href="{% url 'content_history' %}" class="btn btn-outline-dark btn-sm"><i class="bi bi-clock-history me-1"></i>History</a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card shadow-sm border-0 rounded-3">
+            <div class="card-body p-4">
+                <form method="post" {% if has_file_upload %}enctype="multipart/form-data"{% endif %} novalidate>
+                    {% csrf_token %}
+
+                    {% if form.non_field_errors %}
+                        <div class="alert alert-danger py-2 small mb-3">
+                            {% for error in form.non_field_errors %}
+                                <div><i class="bi bi-x-circle me-1"></i>{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+
+                    {% for field in form %}
+                        <div class="mb-3">
+                            <label for="{{ field.id_for_label }}" class="form-label fw-semibold small">
+                                {{ field.label }}{% if field.field.required %} <span class="text-danger">*</span>{% endif %}
+                            </label>
+                            {{ field }}
+                            {% if field.help_text %}
+                                <div class="form-text small">{{ field.help_text }}</div>
+                            {% endif %}
+                            {% if field.errors %}
+                                <div class="text-danger small mt-1">{{ field.errors|first }}</div>
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+
+                    <div class="d-flex justify-content-end gap-2 mt-4">
+                        <a href="{% url 'ai_hub' %}" class="btn btn-light">Cancel</a>
+                        <button type="submit" class="btn btn-danger px-4 fw-semibold">
+                            <i class="bi bi-stars me-1"></i>{{ submit_label }}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card shadow-sm border-0 rounded-3 mb-3">
+            <div class="card-header bg-white py-3 border-0">
+                <h6 class="fw-bold mb-0"><i class="bi bi-clock-history text-danger me-2"></i>Recent {{ tool_title }} Results</h6>
+            </div>
+            <div class="card-body pt-0">
+                {% if recent_evals %}
+                    <ul class="list-group list-group-flush small">
+                        {% for ev in recent_evals %}
+                            <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                                <div class="me-2 text-truncate">
+                                    <a href="{% url 'ai_evaluation_detail' ev.pk %}" class="fw-semibold text-dark text-decoration-none">{{ ev.title }}</a>
+                                    <div class="text-muted" style="font-size: 0.75rem;">
+                                        {{ ev.created_at|date:"M d, Y g:i A" }}
+                                        {% if ev.score is not None %}&bull; Score: {{ ev.score }}/100{% endif %}
+                                    </div>
+                                </div>
+                                <a href="{% url 'ai_evaluation_detail' ev.pk %}" class="btn btn-outline-dark btn-sm">Open</a>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p class="text-muted small mb-0">No saved results yet for this tool. Submit the form to generate your first analysis.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
