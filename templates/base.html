@@ -97,7 +97,11 @@
 
                 <div class="mt-auto pt-2 sidebar-divider">
                     <a href="{% url 'profile' %}" class="sidebar-link {% if 'profile' in request.resolver_match.url_name %}active{% endif %}" title="My Profile">
-                        <span class="sidebar-avatar">{{ user.first_name|first|default:user.username|first|upper }}</span>
+                        {% if user.profile_photo %}
+                            <img src="{{ user.profile_photo.url }}" alt="{{ user.username }}" class="sidebar-avatar" style="object-fit: cover;">
+                        {% else %}
+                            <span class="sidebar-avatar">{{ user.first_name|first|default:user.username|first|upper }}</span>
+                        {% endif %}
                         <div class="sidebar-user-meta text-truncate">
                             <div class="fw-semibold small text-white text-truncate">{{ user.first_name|default:user.username }}</div>
                             <div style="font-size: 0.7rem; color: var(--rail-text);">{{ user.get_role_display }}</div>

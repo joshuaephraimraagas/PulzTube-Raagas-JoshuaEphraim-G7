@@ -392,6 +392,34 @@
         border-left: 3px solid var(--pulz-red) !important;
     }
 
+    .pipeline-stage-btn {
+        display: block;
+        border-radius: 0.75rem;
+        padding: 0.65rem 0.5rem;
+        text-align: center;
+        text-decoration: none;
+        background: var(--surface-solid);
+        border: 1px solid var(--border-color);
+        box-shadow: 0 6px 14px -6px rgba(17, 19, 24, 0.18), 0 2px 4px rgba(17, 19, 24, 0.06);
+        transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+
+    [data-theme="dark"] .pipeline-stage-btn {
+        box-shadow: 0 8px 18px -6px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+
+    .pipeline-stage-btn:hover {
+        transform: translateY(-2px);
+        border-color: var(--stage-color, var(--pulz-red));
+        box-shadow:
+            0 0 18px -2px var(--stage-glow, rgba(225, 29, 72, 0.55)),
+            0 8px 20px -6px var(--stage-glow, rgba(225, 29, 72, 0.45));
+    }
+
+    .pipeline-stage-btn:active {
+        transform: translateY(0);
+    }
+
     .feature-card-banner {
         height: 76px;
         border-radius: 0.75rem 0.75rem 0 0;
