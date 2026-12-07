@@ -24,7 +24,6 @@
                         </div>
                     {% endif %}
 
-                    <!-- Personal Information -->
                     <div class="row g-2 mb-3">
                         <div class="col-sm-6">
                             <label for="{{ form.first_name.id_for_label }}" class="form-label fw-semibold small">First Name <span class="text-danger">*</span></label>
@@ -59,7 +58,6 @@
                         {% endif %}
                     </div>
 
-                    <!-- Creator Details -->
                     <div class="row g-2 mb-3">
                         <div class="col-sm-6">
                             <label for="{{ form.channel_name.id_for_label }}" class="form-label fw-semibold small">YouTube Channel Name</label>
@@ -85,7 +83,6 @@
                         {% endif %}
                     </div>
 
-                    <!-- Passwords -->
                     <div class="mb-3">
                         <label for="{{ form.password1.id_for_label }}" class="form-label fw-semibold small">Password <span class="text-danger">*</span></label>
                         {{ form.password1 }}
@@ -115,7 +112,7 @@
                 <hr class="my-4">
 
                 <div class="text-center small text-muted">
-                    Already have an account? 
+                    Already have an account?
                     <a href="{% url 'login' %}" class="text-danger fw-semibold text-decoration-none">Sign In here</a>
                 </div>
             </div>

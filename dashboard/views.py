@@ -7,9 +7,19 @@ from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Count, Q
+from datetime import timedelta
+from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from accounts.models import CustomUser
-from .models import ContentItem, ChannelStat, ContentStatusLog
+from .models import ContentItem, ChannelStat, ContentStatusLog, AIEvaluation, CreatorGoal
+from .analytics import (
+    compute_consistency_streak,
+    compute_creator_milestones,
+    get_channel_growth_series,
+    get_creator_alerts,
+    get_monthly_upload_series,
+    serialize_chart_json,
+)
 from .forms import (
     ContentItemForm,
     ChannelStatForm,
@@ -17,20 +27,16 @@ from .forms import (
     YouTubeSyncForm,
     validate_status_business_rules,
 )
-from .youtube_service import fetch_youtube_channel_stats
-
+from .youtube_service import fetch_youtube_channel_stats, fetch_recent_youtube_uploads
 
 def _get_pipeline_status_counts(items):
-    """Return a dict mapping each of the 7 ContentItem status keys to its count."""
     counts = {choice[0]: 0 for choice in ContentItem.Status.choices}
     grouped = items.values('status').annotate(total=Count('id'))
     for row in grouped:
         counts[row['status']] = row['total']
     return counts
 
-
 class CreatorRequiredMixin(LoginRequiredMixin, UserPassesTestMixin):
-    """Restricts access exclusively to non-superuser CREATOR accounts."""
 
     def test_func(self):
         user = self.request.user
@@ -45,33 +51,18 @@ class CreatorRequiredMixin(LoginRequiredMixin, UserPassesTestMixin):
         )
         return redirect('admin_dashboard')
 
-
 class CreatorOwnedContentMixin(CreatorRequiredMixin):
-    """Scopes ContentItem object views strictly to records owned by request.user."""
 
     def get_queryset(self):
         return ContentItem.objects.filter(user=self.request.user)
 
-
 class RoleRedirectView(LoginRequiredMixin, View):
-    """
-    Directs authenticated users to their specific role dashboard immediately after login:
-    - ADMIN -> /admin-panel/
-    - CREATOR -> /creator/
-    """
     def get(self, request, *args, **kwargs):
         if request.user.role == CustomUser.Role.ADMIN or request.user.is_superuser:
             return redirect('admin_dashboard')
         return redirect('creator_dashboard')
 
-
 class CreatorDashboardView(CreatorRequiredMixin, TemplateView):
-    """
-    Creator Dashboard:
-    - Provides a centralized home screen for content creators.
-    - Displays YouTube channel stats, 7-stage pipeline breakdown, and recent planned items.
-    - Security: Non-creators cannot access by URL.
-    """
     template_name = 'dashboard/creator_dashboard.html'
 
     def get_context_data(self, **kwargs):
@@ -79,22 +70,74 @@ class CreatorDashboardView(CreatorRequiredMixin, TemplateView):
         user = self.request.user
         items = ContentItem.objects.filter(user=user)
         stats_qs = ChannelStat.objects.filter(user=user)
+        goals_qs = CreatorGoal.objects.filter(user=user)
+        evals_qs = AIEvaluation.objects.filter(user=user)
 
-        context['status_counts'] = _get_pipeline_status_counts(items)
+        status_counts = _get_pipeline_status_counts(items)
+        channel_growth = get_channel_growth_series(user, limit=10)
+        monthly_uploads = get_monthly_upload_series(user, months=6)
+        alerts = get_creator_alerts(user)
+        milestones = compute_creator_milestones(user)
+
+        total_goals = goals_qs.count()
+        completed_goals = goals_qs.filter(status=CreatorGoal.Status.COMPLETED).count()
+
+        context['status_counts'] = status_counts
         context['total_items'] = items.count()
         context['latest_stat'] = stats_qs.first()
         context['stat_history'] = stats_qs[:5]
         context['stat_form'] = ChannelStatForm()
         context['recent_items'] = items[:5]
+
+        status_chart_data = {
+            'labels': [label for _, label in ContentItem.Status.choices],
+            'values': [status_counts[key] for key, _ in ContentItem.Status.choices],
+        }
+        context['channel_growth_data'] = channel_growth
+        context['status_chart_data'] = status_chart_data
+        context['monthly_uploads_data'] = monthly_uploads
+        context['channel_growth_json'] = serialize_chart_json(channel_growth)
+        context['has_channel_growth'] = len(channel_growth['labels']) > 0
+        context['status_chart_json'] = serialize_chart_json(status_chart_data)
+        context['monthly_uploads_json'] = serialize_chart_json(monthly_uploads)
+
+        context['latest_growth_rec'] = evals_qs.filter(
+            evaluation_type=AIEvaluation.EvaluationType.GROWTH
+        ).first()
+        context['recent_ai_evals'] = evals_qs[:4]
+        context['upcoming_uploads'] = alerts['upcoming_uploads'][:4]
+        context['overdue_tasks'] = alerts['overdue_tasks'][:4]
+        context['total_alerts'] = alerts['total_alerts']
+        context['active_goals'] = goals_qs.filter(status=CreatorGoal.Status.ACTIVE)[:4]
+        context['goal_completion_rate'] = int(round((completed_goals / total_goals) * 100)) if total_goals else 0
+        context['total_goals'] = total_goals
+        context['completed_goals'] = completed_goals
+        context['consistency_streak'] = compute_consistency_streak(user)
+        context['milestones_unlocked'] = sum(1 for m in milestones if m['unlocked'])
+        context['total_milestones'] = len(milestones)
+
+        today = timezone.localdate()
+        week_start = today - timedelta(days=today.weekday())
+        scheduled_dates = set(
+            items.filter(
+                target_date__gte=week_start,
+                target_date__lte=week_start + timedelta(days=6),
+            ).values_list('target_date', flat=True)
+        )
+        context['week_month_label'] = today.strftime('%B %Y')
+        context['week_strip'] = [
+            {
+                'date': week_start + timedelta(days=offset),
+                'day_short': (week_start + timedelta(days=offset)).strftime('%a'),
+                'day_num': (week_start + timedelta(days=offset)).day,
+                'is_today': (week_start + timedelta(days=offset)) == today,
+                'has_video': (week_start + timedelta(days=offset)) in scheduled_dates,
+            }
+            for offset in range(7)
+        ]
         return context
 
-
 class AdminDashboardView(LoginRequiredMixin, UserPassesTestMixin, TemplateView):
-    """
-    Admin Dashboard:
-    - Provides system overview, user count, role distribution, and platform pipeline oversight.
-    - Security: Creators cannot open this dashboard by typing its URL.
-    """
     template_name = 'dashboard/admin_dashboard.html'
 
     def test_func(self):
@@ -124,12 +167,7 @@ class AdminDashboardView(LoginRequiredMixin, UserPassesTestMixin, TemplateView):
         context['recent_content_items'] = all_items[:10]
         return context
 
-
 class ContentPlannerListView(CreatorRequiredMixin, ListView):
-    """
-    Displays the creator's Content Planner with search, 7-stage status filtering, and sorting.
-    Strictly scoped to request.user.
-    """
     model = ContentItem
     template_name = 'dashboard/planner_list.html'
     context_object_name = 'items'
@@ -172,9 +210,7 @@ class ContentPlannerListView(CreatorRequiredMixin, ListView):
         context['current_sort'] = self.request.GET.get('sort', 'newest').strip()
         return context
 
-
 class ContentItemCreateView(CreatorRequiredMixin, CreateView):
-    """Creates a new ContentItem owned by request.user and records its initial status log."""
     model = ContentItem
     form_class = ContentItemForm
     template_name = 'dashboard/planner_form.html'
@@ -213,9 +249,7 @@ class ContentItemCreateView(CreatorRequiredMixin, CreateView):
     def get_success_url(self):
         return reverse('planner_detail', kwargs={'pk': self.object.pk})
 
-
 class ContentItemDetailView(CreatorOwnedContentMixin, DetailView):
-    """Displays a single ContentItem and its stage transition history for the owning creator."""
     model = ContentItem
     template_name = 'dashboard/planner_detail.html'
     context_object_name = 'item'
@@ -226,9 +260,7 @@ class ContentItemDetailView(CreatorOwnedContentMixin, DetailView):
         context['status_choices'] = ContentItem.Status.choices
         return context
 
-
 class ContentItemUpdateView(CreatorOwnedContentMixin, UpdateView):
-    """Updates an existing ContentItem owned by request.user and logs stage transitions."""
     model = ContentItem
     form_class = ContentItemForm
     template_name = 'dashboard/planner_form.html'
@@ -261,9 +293,7 @@ class ContentItemUpdateView(CreatorOwnedContentMixin, UpdateView):
     def get_success_url(self):
         return reverse('planner_detail', kwargs={'pk': self.object.pk})
 
-
 class ContentItemStatusUpdateView(CreatorRequiredMixin, View):
-    """Quickly updates a ContentItem's production stage while enforcing status/date rules."""
 
     def post(self, request, pk, *args, **kwargs):
         item = get_object_or_404(ContentItem, pk=pk, user=request.user)
@@ -309,9 +339,7 @@ class ContentItemStatusUpdateView(CreatorRequiredMixin, View):
         )
         return redirect(redirect_target)
 
-
 class ContentItemDeleteView(CreatorOwnedContentMixin, DeleteView):
-    """Deletes a ContentItem owned by request.user after confirmation."""
     model = ContentItem
     template_name = 'dashboard/planner_confirm_delete.html'
     context_object_name = 'item'
@@ -323,9 +351,7 @@ class ContentItemDeleteView(CreatorOwnedContentMixin, DeleteView):
         messages.success(self.request, f'"{title}" was removed from your Content Planner.')
         return response
 
-
 class YouTubeStatsSyncView(CreatorRequiredMixin, View):
-    """Fetches public channel statistics from YouTube Data API v3 and saves a dated ChannelStat."""
 
     def post(self, request, *args, **kwargs):
         submitted_handle = request.POST.get('channel_id', '').strip()
@@ -342,6 +368,11 @@ class YouTubeStatsSyncView(CreatorRequiredMixin, View):
             messages.error(request, error)
             return redirect('creator_dashboard')
 
+        uploads_list = []
+        if data.get('uploads_playlist_id'):
+            uploads_list, _ = fetch_recent_youtube_uploads(data['uploads_playlist_id'])
+
+        imported_count = 0
         with transaction.atomic():
             if submitted_handle and submitted_handle != request.user.channel_id:
                 request.user.channel_id = submitted_handle
@@ -354,21 +385,44 @@ class YouTubeStatsSyncView(CreatorRequiredMixin, View):
                 view_count=data['view_count'],
             )
 
-            # Populate channel_name automatically if the creator hasn't set one yet
             if data.get('channel_title') and not request.user.channel_name:
                 request.user.channel_name = data['channel_title']
                 request.user.save(update_fields=['channel_name'])
 
+            for upload in uploads_list:
+                exists = ContentItem.objects.filter(
+                    user=request.user,
+                    title__iexact=upload['title'],
+                    target_date=upload['published_date'],
+                ).exists()
+                if not exists:
+                    item = ContentItem.objects.create(
+                        user=request.user,
+                        title=upload['title'],
+                        description=upload['description'],
+                        niche=request.user.niche or '',
+                        status=ContentItem.Status.PUBLISHED,
+                        target_date=upload['published_date'],
+                    )
+                    ContentStatusLog.objects.create(
+                        content_item=item,
+                        changed_by=request.user,
+                        from_status='',
+                        to_status=ContentItem.Status.PUBLISHED,
+                        note='Imported from YouTube Data API v3',
+                    )
+                    imported_count += 1
+
+        import_note = f" Imported {imported_count} new public upload(s)." if imported_count else ""
         messages.success(
             request,
             f"Synced stats for {data.get('channel_title') or identifier}: "
             f"{data['subscriber_count']:,} subscribers, {data['video_count']:,} videos, {data['view_count']:,} views."
+            f"{import_note}"
         )
         return redirect('creator_dashboard')
 
-
 class ManualChannelStatCreateView(CreatorRequiredMixin, View):
-    """Manual ChannelStat entry fallback (WBS 2.2.6) when API is unavailable."""
 
     def post(self, request, *args, **kwargs):
         form = ChannelStatForm(request.POST)

@@ -7,7 +7,6 @@ CustomUser = get_user_model()
 class AccountFeatureTests(TestCase):
     def setUp(self):
         self.client = Client()
-        # Creator user
         self.creator = CustomUser.objects.create_user(
             username='testcreator',
             email='creator@pulztube.com',
@@ -18,7 +17,6 @@ class AccountFeatureTests(TestCase):
             channel_name='Joshua Tech',
             niche='Tech & Coding'
         )
-        # Admin user
         self.admin = CustomUser.objects.create_user(
             username='testadmin',
             email='admin@pulztube.com',
@@ -29,7 +27,6 @@ class AccountFeatureTests(TestCase):
         )
 
     def test_account_registration_success(self):
-        """Test successful registration with password hashing and default CREATOR role."""
         response = self.client.post(reverse('signup'), {
             'username': 'newcreator',
             'email': 'new@pulztube.com',
@@ -41,17 +38,16 @@ class AccountFeatureTests(TestCase):
             'password1': 'SecurePass123!',
             'password2': 'SecurePass123!',
         })
-        self.assertEqual(response.status_code, 302)  # Redirects to login
+        self.assertEqual(response.status_code, 302)
         self.assertTrue(CustomUser.objects.filter(username='newcreator').exists())
         user = CustomUser.objects.get(username='newcreator')
         self.assertEqual(user.role, CustomUser.Role.CREATOR)
         self.assertTrue(user.check_password('SecurePass123!'))
 
     def test_account_registration_duplicate_email(self):
-        """Test that registering with an existing email is rejected."""
         response = self.client.post(reverse('signup'), {
             'username': 'anotheruser',
-            'email': 'creator@pulztube.com',  # Duplicate email
+            'email': 'creator@pulztube.com',
             'first_name': 'Duplicate',
             'last_name': 'User',
             'password1': 'SecurePass123!',
@@ -66,7 +62,6 @@ class AccountFeatureTests(TestCase):
         )
 
     def test_account_registration_password_mismatch(self):
-        """Test that non-matching password confirmation is rejected."""
         response = self.client.post(reverse('signup'), {
             'username': 'mismatchuser',
             'email': 'mismatch@pulztube.com',
@@ -79,19 +74,16 @@ class AccountFeatureTests(TestCase):
         self.assertFalse(CustomUser.objects.filter(username='mismatchuser').exists())
 
     def test_login_success(self):
-        """Test successful login redirects through role dispatch."""
         response = self.client.post(reverse('login'), {
             'username': 'testcreator',
             'password': 'Password123!',
         })
         self.assertEqual(response.status_code, 302)
-        # Follow redirect to role_redirect -> creator_dashboard
         redirect_response = self.client.get(response.url)
         self.assertEqual(redirect_response.status_code, 302)
         self.assertEqual(redirect_response.url, reverse('creator_dashboard'))
 
     def test_login_invalid_credentials(self):
-        """Test login with wrong password shows error message."""
         response = self.client.post(reverse('login'), {
             'username': 'testcreator',
             'password': 'WrongPassword!',
@@ -100,17 +92,14 @@ class AccountFeatureTests(TestCase):
         self.assertContains(response, 'Invalid username or password')
 
     def test_logout(self):
-        """Test logging out terminates the session."""
         self.client.login(username='testcreator', password='Password123!')
         response = self.client.post(reverse('logout'))
         self.assertEqual(response.status_code, 302)
-        # Attempting to access profile afterwards redirects to login
         profile_response = self.client.get(reverse('profile'))
         self.assertEqual(profile_response.status_code, 302)
         self.assertIn('/accounts/login/', profile_response.url)
 
     def test_protected_pages_redirect_logged_out_users(self):
-        """Test that unauthenticated users cannot view protected profile or dashboard."""
         self.client.logout()
         for url_name in ['profile', 'profile_edit', 'creator_dashboard', 'admin_dashboard']:
             response = self.client.get(reverse(url_name))
@@ -118,16 +107,13 @@ class AccountFeatureTests(TestCase):
             self.assertIn('/accounts/login/', response.url)
 
     def test_user_can_view_and_edit_own_profile(self):
-        """Test user can view and update their profile details."""
         self.client.login(username='testcreator', password='Password123!')
         
-        # View profile
         view_response = self.client.get(reverse('profile'))
         self.assertEqual(view_response.status_code, 200)
         self.assertContains(view_response, 'creator@pulztube.com')
         self.assertContains(view_response, 'Joshua Tech')
 
-        # Edit profile
         edit_response = self.client.post(reverse('profile_edit'), {
             'first_name': 'Joshua Ephraim',
             'last_name': 'Raagas',
@@ -145,16 +131,13 @@ class AccountFeatureTests(TestCase):
         self.assertEqual(self.creator.email, 'creator_updated@pulztube.com')
 
     def test_login_page_includes_double_submit_guard(self):
-        """Login page includes the POST double-submit guard to prevent duplicate login CSRF errors."""
         response = self.client.get(reverse('login'))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'form.dataset.submitting')
 
     def test_csrf_failure_renders_friendly_page_for_anonymous_and_authenticated_users(self):
-        """Invalid CSRF POST returns 403 with friendly navigation for both logged-out and logged-in sessions."""
         csrf_client = Client(enforce_csrf_checks=True)
 
-        # Unauthenticated CSRF failure -> Return to Log In
         anon_resp = csrf_client.post(reverse('login'), {
             'username': 'testcreator',
             'password': 'Password123!',
@@ -164,7 +147,6 @@ class AccountFeatureTests(TestCase):
         self.assertContains(anon_resp, 'Security Verification Expired', status_code=403)
         self.assertContains(anon_resp, 'Return to Log In', status_code=403)
 
-        # Simulate stale-token second POST right after a successful login
         csrf_client.force_login(self.creator)
         auth_resp = csrf_client.post(reverse('login'), {
             'username': 'testcreator',
@@ -176,10 +158,8 @@ class AccountFeatureTests(TestCase):
         self.assertContains(auth_resp, 'Continue to Dashboard', status_code=403)
 
     def test_custom_password_change_template_and_update(self):
-        """ISS-01: Password change renders PulzTube template, rejects wrong password, and updates on valid input."""
         self.client.login(username='testcreator', password='Password123!')
 
-        # Profile links to password change and account deletion
         profile_resp = self.client.get(reverse('profile'))
         self.assertContains(profile_resp, reverse('password_change'))
         self.assertContains(profile_resp, reverse('account_delete'))
@@ -189,7 +169,6 @@ class AccountFeatureTests(TestCase):
         self.assertTemplateUsed(get_resp, 'registration/password_change_form.html')
         self.assertContains(get_resp, 'Update Password')
 
-        # Wrong current password is rejected
         bad_resp = self.client.post(reverse('password_change'), {
             'old_password': 'WrongPassword!',
             'new_password1': 'NewSecurePass123!',
@@ -199,7 +178,6 @@ class AccountFeatureTests(TestCase):
         self.creator.refresh_from_db()
         self.assertTrue(self.creator.check_password('Password123!'))
 
-        # Valid change succeeds and redirects to profile
         ok_resp = self.client.post(reverse('password_change'), {
             'old_password': 'Password123!',
             'new_password1': 'NewSecurePass123!',
@@ -210,32 +188,27 @@ class AccountFeatureTests(TestCase):
         self.assertTrue(self.creator.check_password('NewSecurePass123!'))
 
     def test_account_deletion_requires_password_and_deletes_user(self):
-        """ISS-01: Account deletion asks for confirmation, validates password, and deletes user data."""
         self.client.login(username='testcreator', password='Password123!')
 
         confirm_resp = self.client.get(reverse('account_delete'))
         self.assertEqual(confirm_resp.status_code, 200)
         self.assertContains(confirm_resp, 'Delete Your Account?')
 
-        # Wrong password does not delete account
         wrong_resp = self.client.post(reverse('account_delete'), {'password': 'WrongPassword!'})
         self.assertEqual(wrong_resp.status_code, 200)
         self.assertTrue(CustomUser.objects.filter(pk=self.creator.pk).exists())
 
-        # Correct password deletes account and logs out
         ok_resp = self.client.post(reverse('account_delete'), {'password': 'Password123!'})
         self.assertRedirects(ok_resp, reverse('login'))
         self.assertFalse(CustomUser.objects.filter(pk=self.creator.pk).exists())
 
     def test_logout_requires_post_only(self):
-        """GET requests to /accounts/logout/ must return 405 and keep the session active."""
         self.client.login(username='testcreator', password='Password123!')
         get_resp = self.client.get(reverse('logout'))
         self.assertEqual(get_resp.status_code, 405)
         self.assertEqual(self.client.get(reverse('profile')).status_code, 200)
 
     def test_registration_and_profile_server_side_validation(self):
-        """Server-side validation rejects whitespace names, invalid phone numbers, and invalid channel IDs."""
         reg_resp = self.client.post(reverse('signup'), {
             'username': 'badprofileuser',
             'email': 'bad@pulztube.com',
@@ -267,3 +240,34 @@ class AccountFeatureTests(TestCase):
             'channel_id',
             'YouTube handle or Channel ID cannot contain spaces.'
         )
+
+    def test_password_reset_full_flow_and_invalid_token(self):
+        from django.core import mail
+
+        resp = self.client.post(reverse('password_reset'), {'email': 'creator@pulztube.com'})
+        self.assertRedirects(resp, reverse('password_reset_done'))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn('PulzTube Password Reset Request', mail.outbox[0].subject)
+
+        body = mail.outbox[0].body
+        reset_path = next(line.strip() for line in body.splitlines() if '/accounts/reset/' in line)
+        relative_url = reset_path.split('://', 1)[1].split('/', 1)[1]
+        confirm_url = f'/{relative_url}'
+
+        get_confirm = self.client.get(confirm_url, follow=True)
+        self.assertEqual(get_confirm.status_code, 200)
+        self.assertTrue(get_confirm.context['validlink'])
+
+        set_url = get_confirm.redirect_chain[-1][0]
+        post_confirm = self.client.post(set_url, {
+            'new_password1': 'ResetSecurePass2026!',
+            'new_password2': 'ResetSecurePass2026!',
+        })
+        self.assertRedirects(post_confirm, reverse('password_reset_complete'))
+
+        self.assertFalse(self.client.login(username='testcreator', password='Password123!'))
+        self.assertTrue(self.client.login(username='testcreator', password='ResetSecurePass2026!'))
+
+        bad_resp = self.client.get(reverse('password_reset_confirm', kwargs={'uidb64': 'MQ', 'token': 'invalid-token'}))
+        self.assertEqual(bad_resp.status_code, 200)
+        self.assertFalse(bad_resp.context['validlink'])
