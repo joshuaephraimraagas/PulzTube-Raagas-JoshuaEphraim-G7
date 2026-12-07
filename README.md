@@ -124,10 +124,18 @@ PulzTube is a full-stack Django web application designed to help aspiring YouTub
      ```powershell
      copy .env.example .env
      ```
-   * Add your Supabase PostgreSQL connection string and optional YouTube Data API v3 key into `.env`:
+   * Add your Supabase PostgreSQL connection string and optional YouTube Data API v3, Groq AI, and SMTP email placeholders into `.env` (never commit real keys):
      ```env
      DATABASE_URL=postgresql://postgres:[YOUR-PASSWORD]@db.[YOUR-PROJECT-REF].supabase.co:5432/postgres
      YOUTUBE_API_KEY=your_youtube_data_api_v3_key
+     GROQ_API_KEY=your_groq_api_key
+     GROQ_MODEL=openai/gpt-oss-120b
+     EMAIL_HOST=smtp.gmail.com
+     EMAIL_PORT=587
+     EMAIL_USE_TLS=True
+     EMAIL_HOST_USER=your_email@gmail.com
+     EMAIL_HOST_PASSWORD=your_google_app_password
+     DEFAULT_FROM_EMAIL=PulzTube <your_email@gmail.com>
      ```
 4. **Run Migrations:**
    ```powershell
